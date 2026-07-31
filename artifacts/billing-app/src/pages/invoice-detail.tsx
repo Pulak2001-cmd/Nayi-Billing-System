@@ -85,7 +85,7 @@ export default function InvoiceDetail() {
               </div>
               <div style={{ color: '#f0e6cc', fontSize: 13, lineHeight: 1.5 }}>
                 50-60/1 Dr. Rejaul Karim M.M.C Market, Berhampore<br />
-                Murshidabad – 742101 &nbsp;|&nbsp; State: West Bengal &nbsp;|&nbsp; Code: 19
+                Murshidabad – 742101 &nbsp;|&nbsp; State: West Bengal
               </div>
             </div>
             {/* Invoice badge */}
@@ -121,6 +121,7 @@ export default function InvoiceDetail() {
               <MetaRow label="Invoice No." value={invoice.invoiceNumber} />
               <MetaRow label="Dated" value={invoice.dated} />
               <MetaRow label="Mode of Payment" value={invoice.modeOfPayment || '—'} />
+              <MetaRow label="State Code" value="19" />
               <MetaRow label="Delivery Note" value="—" />
             </div>
             {/* Right: Consignee */}
