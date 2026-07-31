@@ -246,12 +246,6 @@ export default function InvoiceDetail() {
                     <Td align="right" style={{ fontWeight: 700 }}>{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</Td>
                   </tr>
                 ))}
-                {/* Filler rows */}
-                {invoice.items.length < 5 && Array.from({ length: 5 - invoice.items.length }).map((_, i) => (
-                  <tr key={`f${i}`} style={{ background: (invoice.items.length + i) % 2 === 0 ? '#fff' : stripe, borderBottom: `1px solid ${border}` }}>
-                    {[...Array(7)].map((__, c) => <Td key={c} align="center">&nbsp;</Td>)}
-                  </tr>
-                ))}
                 {/* Total */}
                 <tr style={{ background: green, color: '#fff' }}>
                   <td colSpan={6} style={{ padding: '9px 12px', textAlign: 'right', fontWeight: 700, fontSize: 13 }}>TOTAL</td>
