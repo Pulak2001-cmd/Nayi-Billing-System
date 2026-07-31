@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { useParams, Link } from 'wouter';
-import { useGetInvoice } from '@workspace/api-client-react';
+import { useParams, Link, useLocation } from 'wouter';
+import { useGetInvoice, useDeleteInvoice, getListInvoicesQueryKey, getGetInvoiceStatsQueryKey } from '@workspace/api-client-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Layout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Printer, Download } from 'lucide-react';
+import { ArrowLeft, Printer, Download, Pencil, Trash2 } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 import { numberToIndianWords } from '@/lib/number-to-words';
 import logoImg from '@/assets/logo.png';
 import signatureImg from '@/assets/signature.png';
@@ -14,6 +16,33 @@ export default function InvoiceDetail() {
   const invoiceId = params.id ? Number(params.id) : 0;
   const { data: invoice, isLoading } = useGetInvoice(invoiceId);
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const deleteInvoice = useDeleteInvoice();
+
+  const handleDelete = () => {
+    deleteInvoice.mutate(
+      { id: invoiceId },
+      {
+        onSuccess: () => {
+          toast({ title: 'Deleted', description: 'Invoice deleted successfully' });
+          queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetInvoiceStatsQueryKey() });
+          setLocation('/invoices');
+        },
+        onError: (error) => {
+          toast({
+            title: 'Error',
+            description: error.message || 'Failed to delete invoice',
+            variant: 'destructive',
+          });
+          setDeleteConfirm(false);
+        },
+      },
+    );
+  };
 
   const handleDownloadPdf = async () => {
     const el = document.getElementById('invoice-content');
@@ -107,11 +136,47 @@ export default function InvoiceDetail() {
             <Button
               onClick={() => window.print()}
               size="sm"
-              className="bg-primary hover:bg-primary/90"
+              variant="outline"
               data-testid="button-print"
             >
               <Printer className="w-4 h-4 mr-1" />Print
             </Button>
+            <Link href={`/invoices/${invoiceId}/edit`}>
+              <Button size="sm" variant="outline" data-testid="button-edit">
+                <Pencil className="w-4 h-4 mr-1" />Edit
+              </Button>
+            </Link>
+            {!deleteConfirm ? (
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={() => setDeleteConfirm(true)}
+                data-testid="button-delete"
+              >
+                <Trash2 className="w-4 h-4 mr-1" />Delete
+              </Button>
+            ) : (
+              <div className="flex gap-1 items-center bg-destructive/10 border border-destructive/30 rounded-md px-2 py-1">
+                <span className="text-sm text-destructive font-medium">Delete this invoice?</span>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={handleDelete}
+                  disabled={deleteInvoice.isPending}
+                  data-testid="button-delete-confirm"
+                >
+                  {deleteInvoice.isPending ? 'Deleting…' : 'Yes, delete'}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setDeleteConfirm(false)}
+                  data-testid="button-delete-cancel"
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
           </div>
         </div>
 
