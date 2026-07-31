@@ -5,17 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { numberToIndianWords } from '@/lib/number-to-words';
-import logoImg from '@/assets/logo.jpg';
+import logoImg from '@/assets/logo.png';
 import signatureImg from '@/assets/signature.png';
 
 export default function InvoiceDetail() {
   const params = useParams<{ id: string }>();
   const invoiceId = params.id ? Number(params.id) : 0;
   const { data: invoice, isLoading } = useGetInvoice(invoiceId);
-
-  const handlePrint = () => {
-    window.print();
-  };
 
   if (isLoading) {
     return (
@@ -43,8 +39,8 @@ export default function InvoiceDetail() {
 
   return (
     <Layout>
-      <div className="p-8 space-y-6">
-        {/* Action buttons - hidden when printing */}
+      <div className="p-6 space-y-4">
+        {/* Action bar */}
         <div className="flex items-center justify-between print:hidden">
           <Link href="/invoices">
             <Button variant="outline" data-testid="button-back">
@@ -52,202 +48,239 @@ export default function InvoiceDetail() {
               Back
             </Button>
           </Link>
-          <Button onClick={handlePrint} className="bg-primary hover:bg-primary/90" data-testid="button-print">
+          <Button onClick={() => window.print()} className="bg-primary hover:bg-primary/90" data-testid="button-print">
             <Printer className="w-5 h-5 mr-2" />
             Print Invoice
           </Button>
         </div>
 
-        {/* Invoice content */}
-        <div className="bg-white text-black p-12 shadow-lg print:shadow-none print:p-0" id="invoice-content">
-          {/* Header */}
-          <div className="text-center mb-4">
-            <h1 className="text-3xl font-bold tracking-widest mb-1">TAX INVOICE</h1>
-          </div>
+        {/* ── INVOICE DOCUMENT ─────────────────────────────────────── */}
+        <div
+          id="invoice-content"
+          className="bg-white text-gray-900 shadow-2xl print:shadow-none"
+          style={{ fontFamily: "'Times New Roman', serif", maxWidth: 860, margin: '0 auto' }}
+        >
+          {/* Gold top accent bar */}
+          <div style={{ background: 'linear-gradient(90deg,#7c5c1e 0%,#c9a84c 40%,#7c5c1e 100%)', height: 6 }} />
 
-          <div className="border-2 border-black">
-            {/* Company header */}
-            <div className="flex items-start gap-4 p-4 border-b-2 border-black">
-              <img src={logoImg} alt="Naye Haveli" className="w-20 h-20 object-cover rounded" />
-              <div className="flex-1">
-                <h2 className="text-2xl font-bold mb-1">NAYE HAVELI</h2>
-                <p className="text-sm leading-relaxed">
-                  50-60/1 DR. REJAUL KARIM M.M.C MARKET, BERHAMPORE,<br />
-                  MURSHIDABAD - 742101<br />
-                  State Name: West Bengal, Code: 19
-                </p>
+          {/* ── HEADER ── */}
+          <div style={{ background: '#1a1a1a', padding: '20px 32px', display: 'flex', alignItems: 'center', gap: 24 }}>
+            {/* Logo on dark background */}
+            <img
+              src={logoImg}
+              alt="Naye Haveli"
+              style={{ height: 72, width: 'auto', objectFit: 'contain', flexShrink: 0 }}
+            />
+            <div style={{ flex: 1 }}>
+              <div
+                style={{
+                  color: '#c9a84c',
+                  fontSize: 11,
+                  letterSpacing: 4,
+                  textTransform: 'uppercase',
+                  marginBottom: 2,
+                }}
+              >
+                Tax Invoice
+              </div>
+              <div style={{ color: '#f0e6cc', fontSize: 13, lineHeight: 1.5 }}>
+                50-60/1 Dr. Rejaul Karim M.M.C Market, Berhampore<br />
+                Murshidabad – 742101 &nbsp;|&nbsp; State: West Bengal &nbsp;|&nbsp; Code: 19
               </div>
             </div>
-
-            {/* Row 1: Invoice meta | Consignee */}
-            <div className="grid grid-cols-2 border-b-2 border-black">
-              <div className="p-4 border-r-2 border-black">
-                <table className="w-full text-sm">
-                  <tbody>
-                    <tr>
-                      <td className="font-semibold pr-3 py-0.5 whitespace-nowrap">Invoice No.</td>
-                      <td className="py-0.5">{invoice.invoiceNumber}</td>
-                    </tr>
-                    <tr>
-                      <td className="font-semibold pr-3 py-0.5">Dated</td>
-                      <td className="py-0.5">{invoice.dated}</td>
-                    </tr>
-                    <tr>
-                      <td className="font-semibold pr-3 py-0.5">Delivery Note</td>
-                      <td className="py-0.5">—</td>
-                    </tr>
-                    <tr>
-                      <td className="font-semibold pr-3 py-0.5 whitespace-nowrap">Mode/Terms of Payment</td>
-                      <td className="py-0.5">{invoice.modeOfPayment || '—'}</td>
-                    </tr>
-                  </tbody>
-                </table>
+            {/* Invoice badge */}
+            <div
+              style={{
+                border: '1.5px solid #c9a84c',
+                padding: '10px 20px',
+                textAlign: 'center',
+                minWidth: 160,
+                flexShrink: 0,
+              }}
+            >
+              <div style={{ color: '#c9a84c', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 4 }}>
+                Invoice No.
               </div>
-              <div className="p-4">
-                <p className="font-semibold text-sm mb-1">Consignee (Ship to)</p>
-                <div className="text-sm space-y-0.5">
-                  <p className="font-semibold">{invoice.consigneeName || '—'}</p>
-                  {invoice.consigneeAddress && <p>{invoice.consigneeAddress}</p>}
-                  {(invoice.consigneeState || invoice.consigneePin) && (
-                    <p>
-                      {invoice.consigneeState && `State Name: ${invoice.consigneeState}`}
-                      {invoice.consigneeState && invoice.consigneePin && ', '}
-                      {invoice.consigneePin && `PIN - ${invoice.consigneePin}`}
-                    </p>
-                  )}
-                </div>
+              <div style={{ color: '#fff', fontWeight: 700, fontSize: 13, letterSpacing: 1 }}>
+                {invoice.invoiceNumber}
               </div>
-            </div>
-
-            {/* Row 2: Buyer Order | Buyer */}
-            <div className="grid grid-cols-2 border-b-2 border-black">
-              <div className="p-4 border-r-2 border-black">
-                <table className="w-full text-sm">
-                  <tbody>
-                    <tr>
-                      <td className="font-semibold pr-3 py-0.5 whitespace-nowrap">Buyer's Order No.</td>
-                      <td className="py-0.5">{invoice.buyerOrderNo || '—'}</td>
-                    </tr>
-                    <tr>
-                      <td className="font-semibold pr-3 py-0.5">Dated</td>
-                      <td className="py-0.5">{invoice.buyerOrderDate || '—'}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <div className="p-4">
-                <p className="font-semibold text-sm mb-1">Buyer (Bill to)</p>
-                <div className="text-sm space-y-0.5">
-                  <p className="font-semibold">{invoice.buyerName || '—'}</p>
-                  {invoice.buyerAddress && <p>{invoice.buyerAddress}</p>}
-                  {(invoice.buyerState || invoice.buyerPin) && (
-                    <p>
-                      {invoice.buyerState && `State Name: ${invoice.buyerState}`}
-                      {invoice.buyerState && invoice.buyerPin && ', '}
-                      {invoice.buyerPin && `Code: ${invoice.buyerPin}`}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Purpose / Terms of Delivery */}
-            {(invoice.purpose || invoice.termsOfDelivery) && (
-              <div className="p-4 border-b-2 border-black text-sm">
-                <span className="font-semibold">Terms of Delivery: </span>
-                <span>{invoice.purpose || invoice.termsOfDelivery || '—'}</span>
-              </div>
-            )}
-
-            {/* Line items table */}
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b-2 border-black">
-                  <th className="p-2 text-center font-semibold border-r border-black w-10">Sl No.</th>
-                  <th className="p-2 text-left font-semibold border-r border-black">Description of Goods and Services</th>
-                  <th className="p-2 text-center font-semibold border-r border-black w-20">HSN/SAC</th>
-                  <th className="p-2 text-right font-semibold border-r border-black w-20">Quantity</th>
-                  <th className="p-2 text-right font-semibold border-r border-black w-24">Rate</th>
-                  <th className="p-2 text-center font-semibold border-r border-black w-16">Per</th>
-                  <th className="p-2 text-right font-semibold w-28">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoice.items.map((item, index) => (
-                  <tr key={item.id} className="border-b border-black">
-                    <td className="p-2 text-center border-r border-black">{index + 1}</td>
-                    <td className="p-2 border-r border-black">{item.description}</td>
-                    <td className="p-2 text-center font-mono text-xs border-r border-black">{item.hsnSac || ''}</td>
-                    <td className="p-2 text-right border-r border-black">{item.quantity} NOS.</td>
-                    <td className="p-2 text-right border-r border-black">
-                      {item.rate.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="p-2 text-center border-r border-black">{item.unit}</td>
-                    <td className="p-2 text-right font-semibold">
-                      RS.{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                  </tr>
-                ))}
-                {/* Spacer rows to match sample invoice look */}
-                {invoice.items.length < 4 && Array.from({ length: 4 - invoice.items.length }).map((_, i) => (
-                  <tr key={`spacer-${i}`} className="border-b border-black">
-                    <td className="p-2 border-r border-black h-8">&nbsp;</td>
-                    <td className="p-2 border-r border-black"></td>
-                    <td className="p-2 border-r border-black"></td>
-                    <td className="p-2 border-r border-black"></td>
-                    <td className="p-2 border-r border-black"></td>
-                    <td className="p-2 border-r border-black"></td>
-                    <td className="p-2"></td>
-                  </tr>
-                ))}
-                <tr className="border-b-2 border-black font-bold">
-                  <td colSpan={6} className="p-2 text-right border-r border-black">Total</td>
-                  <td className="p-2 text-right">
-                    ₹{invoice.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-
-            {/* Amount in words */}
-            <div className="p-4 border-b-2 border-black flex justify-between items-start">
-              <div className="text-sm">
-                <span className="font-semibold">Amount Chargeable (in words)</span>
-                <p className="font-semibold mt-1">{numberToIndianWords(invoice.totalAmount)}</p>
-              </div>
-              <p className="text-xs italic">E. &amp; O.E</p>
-            </div>
-
-            {/* Tax section */}
-            <div className="p-3 border-b-2 border-black text-sm">
-              <span className="font-semibold">Tax Amount (in words):</span> NIL
-            </div>
-
-            {/* Declaration + Signature */}
-            <div className="grid grid-cols-2">
-              <div className="p-4 border-r-2 border-black">
-                <p className="text-xs">
-                  <span className="font-semibold">Declaration</span><br />
-                  We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.
-                </p>
-              </div>
-              <div className="p-4 flex flex-col items-end">
-                <p className="text-sm font-semibold mb-1">for NAYE HAVELI</p>
-                <img
-                  src={signatureImg}
-                  alt="Authorised Signatory"
-                  className="h-16 object-contain my-1"
-                  style={{ maxWidth: '160px' }}
-                />
-                <div className="border-t border-black pt-1 text-right w-full">
-                  <p className="text-sm font-semibold">Authorised Signatory</p>
-                  <p className="text-xs mt-0.5">Arindam Mondal</p>
-                </div>
+              <div style={{ color: '#c9a84c', fontSize: 10, marginTop: 6, letterSpacing: 1 }}>
+                {invoice.dated}
               </div>
             </div>
           </div>
 
-          <p className="text-center text-xs italic text-gray-500 mt-3">This is a Computer Generated Invoice</p>
+          {/* Gold divider */}
+          <div style={{ background: 'linear-gradient(90deg,#7c5c1e 0%,#c9a84c 40%,#7c5c1e 100%)', height: 2 }} />
+
+          {/* ── PARTY DETAILS GRID ── */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: '1px solid #d4b896' }}>
+            {/* Left: Invoice meta */}
+            <div style={{ padding: '16px 24px', borderRight: '1px solid #d4b896' }}>
+              <SectionLabel>Invoice Details</SectionLabel>
+              <MetaRow label="Invoice No." value={invoice.invoiceNumber} />
+              <MetaRow label="Dated" value={invoice.dated} />
+              <MetaRow label="Mode of Payment" value={invoice.modeOfPayment || '—'} />
+              <MetaRow label="Delivery Note" value="—" />
+            </div>
+            {/* Right: Consignee */}
+            <div style={{ padding: '16px 24px' }}>
+              <SectionLabel>Consignee (Ship To)</SectionLabel>
+              <PartyBlock
+                name={invoice.consigneeName}
+                address={invoice.consigneeAddress}
+                state={invoice.consigneeState}
+                pin={invoice.consigneePin}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: '1px solid #d4b896' }}>
+            {/* Left: Buyer Order */}
+            <div style={{ padding: '16px 24px', borderRight: '1px solid #d4b896' }}>
+              <SectionLabel>Buyer's Order</SectionLabel>
+              <MetaRow label="Order No." value={invoice.buyerOrderNo || '—'} />
+              <MetaRow label="Order Dated" value={invoice.buyerOrderDate || '—'} />
+            </div>
+            {/* Right: Buyer */}
+            <div style={{ padding: '16px 24px' }}>
+              <SectionLabel>Buyer (Bill To)</SectionLabel>
+              <PartyBlock
+                name={invoice.buyerName}
+                address={invoice.buyerAddress}
+                state={invoice.buyerState}
+                pin={invoice.buyerPin}
+              />
+            </div>
+          </div>
+
+          {/* Purpose / Terms */}
+          {(invoice.purpose || invoice.termsOfDelivery) && (
+            <div style={{ padding: '10px 24px', borderBottom: '1px solid #d4b896', background: '#fdf8f0' }}>
+              <span style={{ fontWeight: 700, fontSize: 12, color: '#7c5c1e', textTransform: 'uppercase', letterSpacing: 1 }}>
+                Purpose / Terms of Delivery:{' '}
+              </span>
+              <span style={{ fontSize: 12 }}>{invoice.purpose || invoice.termsOfDelivery}</span>
+            </div>
+          )}
+
+          {/* ── LINE ITEMS TABLE ── */}
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <thead>
+              <tr style={{ background: '#1a1a1a', color: '#c9a84c' }}>
+                <Th align="center" width={36}>Sl.</Th>
+                <Th align="left">Description of Goods and Services</Th>
+                <Th align="center" width={64}>HSN/SAC</Th>
+                <Th align="right" width={80}>Quantity</Th>
+                <Th align="right" width={90}>Rate (₹)</Th>
+                <Th align="center" width={52}>Per</Th>
+                <Th align="right" width={110}>Amount (₹)</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {invoice.items.map((item, index) => (
+                <tr
+                  key={item.id}
+                  style={{ background: index % 2 === 0 ? '#fff' : '#fdf8f0', borderBottom: '1px solid #e8d9c0' }}
+                >
+                  <Td align="center" style={{ color: '#7c5c1e', fontWeight: 600 }}>{index + 1}</Td>
+                  <Td align="left" style={{ fontWeight: 500 }}>{item.description}</Td>
+                  <Td align="center" style={{ fontFamily: 'monospace', fontSize: 11 }}>{item.hsnSac || ''}</Td>
+                  <Td align="right">{item.quantity} NOS.</Td>
+                  <Td align="right">{item.rate.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</Td>
+                  <Td align="center">{item.unit}</Td>
+                  <Td align="right" style={{ fontWeight: 600 }}>
+                    {item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </Td>
+                </tr>
+              ))}
+              {/* Filler rows */}
+              {invoice.items.length < 5 && Array.from({ length: 5 - invoice.items.length }).map((_, i) => (
+                <tr key={`filler-${i}`} style={{ background: i % 2 === 0 ? '#fdf8f0' : '#fff', borderBottom: '1px solid #e8d9c0' }}>
+                  <Td align="center">&nbsp;</Td>
+                  <Td align="left"></Td>
+                  <Td align="center"></Td>
+                  <Td align="right"></Td>
+                  <Td align="right"></Td>
+                  <Td align="center"></Td>
+                  <Td align="right"></Td>
+                </tr>
+              ))}
+              {/* Total row */}
+              <tr style={{ background: '#1a1a1a', color: '#fff' }}>
+                <td colSpan={6} style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 700, fontSize: 13, letterSpacing: 0.5 }}>
+                  TOTAL
+                </td>
+                <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 700, fontSize: 14, color: '#c9a84c' }}>
+                  ₹{invoice.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          {/* ── AMOUNT IN WORDS ── */}
+          <div
+            style={{
+              padding: '12px 24px',
+              borderBottom: '1px solid #d4b896',
+              background: '#fdf8f0',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, color: '#7c5c1e', marginBottom: 3, fontWeight: 700 }}>
+                Amount Chargeable (in words)
+              </div>
+              <div style={{ fontWeight: 700, fontSize: 13 }}>{numberToIndianWords(invoice.totalAmount)}</div>
+            </div>
+            <div style={{ fontSize: 10, color: '#888', fontStyle: 'italic', marginTop: 4 }}>E. &amp; O.E</div>
+          </div>
+
+          {/* Tax note */}
+          <div style={{ padding: '8px 24px', borderBottom: '1px solid #d4b896', fontSize: 11 }}>
+            <span style={{ fontWeight: 700 }}>Tax Amount (in words):</span>{' '}
+            <span style={{ color: '#555' }}>NIL</span>
+          </div>
+
+          {/* ── FOOTER: Declaration + Signature ── */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+            <div style={{ padding: '16px 24px', borderRight: '1px solid #d4b896' }}>
+              <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, color: '#7c5c1e', fontWeight: 700, marginBottom: 6 }}>
+                Declaration
+              </div>
+              <p style={{ fontSize: 11, color: '#444', lineHeight: 1.6 }}>
+                We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.
+              </p>
+            </div>
+            <div style={{ padding: '16px 24px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#1a1a1a', marginBottom: 4 }}>for NAYE HAVELI</div>
+              <img
+                src={signatureImg}
+                alt="Signature"
+                style={{ height: 56, objectFit: 'contain', maxWidth: 160, margin: '6px 0' }}
+              />
+              <div
+                style={{
+                  borderTop: '1.5px solid #7c5c1e',
+                  paddingTop: 6,
+                  textAlign: 'right',
+                  width: '100%',
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: 12, color: '#1a1a1a' }}>Authorised Signatory</div>
+                <div style={{ fontSize: 11, color: '#555', marginTop: 2 }}>Arindam Mondal</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom accent */}
+          <div style={{ background: 'linear-gradient(90deg,#7c5c1e 0%,#c9a84c 40%,#7c5c1e 100%)', height: 2 }} />
+          <div style={{ textAlign: 'center', padding: '8px 0', fontSize: 10, color: '#999', letterSpacing: 1 }}>
+            This is a Computer Generated Invoice
+          </div>
+          <div style={{ background: 'linear-gradient(90deg,#7c5c1e 0%,#c9a84c 40%,#7c5c1e 100%)', height: 4 }} />
         </div>
       </div>
 
@@ -256,10 +289,115 @@ export default function InvoiceDetail() {
           body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
           .print\\:hidden { display: none !important; }
           .print\\:shadow-none { box-shadow: none !important; }
-          .print\\:p-0 { padding: 0 !important; }
-          #invoice-content { margin: 0; padding: 0; }
+          #invoice-content { margin: 0; max-width: 100% !important; }
         }
       `}</style>
     </Layout>
+  );
+}
+
+/* ── Small helper components ── */
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      style={{
+        fontSize: 10,
+        textTransform: 'uppercase',
+        letterSpacing: 1.5,
+        color: '#7c5c1e',
+        fontWeight: 700,
+        marginBottom: 8,
+        borderBottom: '1px solid #e8d9c0',
+        paddingBottom: 4,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function MetaRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div style={{ display: 'flex', gap: 8, marginBottom: 4, fontSize: 12 }}>
+      <span style={{ fontWeight: 600, minWidth: 120, color: '#444', flexShrink: 0 }}>{label}</span>
+      <span style={{ color: '#222' }}>{value}</span>
+    </div>
+  );
+}
+
+function PartyBlock({
+  name,
+  address,
+  state,
+  pin,
+}: {
+  name?: string | null;
+  address?: string | null;
+  state?: string | null;
+  pin?: string | null;
+}) {
+  return (
+    <div style={{ fontSize: 12, lineHeight: 1.6 }}>
+      <div style={{ fontWeight: 700, fontSize: 13 }}>{name || '—'}</div>
+      {address && <div style={{ color: '#444' }}>{address}</div>}
+      {(state || pin) && (
+        <div style={{ color: '#555' }}>
+          {state && `State: ${state}`}
+          {state && pin && '  |  '}
+          {pin && `PIN – ${pin}`}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Th({
+  children,
+  align = 'left',
+  width,
+}: {
+  children: React.ReactNode;
+  align?: React.CSSProperties['textAlign'];
+  width?: number;
+}) {
+  return (
+    <th
+      style={{
+        padding: '10px 10px',
+        textAlign: align,
+        fontWeight: 700,
+        fontSize: 11,
+        letterSpacing: 0.5,
+        textTransform: 'uppercase',
+        width: width ? `${width}px` : undefined,
+        borderRight: '1px solid #3a3a2a',
+      }}
+    >
+      {children}
+    </th>
+  );
+}
+
+function Td({
+  children,
+  align = 'left',
+  style = {},
+}: {
+  children: React.ReactNode;
+  align?: React.CSSProperties['textAlign'];
+  style?: React.CSSProperties;
+}) {
+  return (
+    <td
+      style={{
+        padding: '8px 10px',
+        textAlign: align,
+        borderRight: '1px solid #e8d9c0',
+        ...style,
+      }}
+    >
+      {children}
+    </td>
   );
 }
