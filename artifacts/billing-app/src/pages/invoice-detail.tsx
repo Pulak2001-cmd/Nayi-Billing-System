@@ -27,20 +27,37 @@ export default function InvoiceDetail() {
       const canvas = await html2canvas(el, {
         scale: 2,
         useCORS: true,
+        allowTaint: true,
         backgroundColor: '#ffffff',
+        logging: false,
+        onclone: (_clonedDoc, clonedEl) => {
+          // Strip all external/internal stylesheets from the clone — the invoice
+          // uses only inline styles, but the page-level CSS contains oklch()
+          // colours that html2canvas cannot parse and crashes on.
+          _clonedDoc.querySelectorAll('link[rel="stylesheet"], style').forEach((s) => s.remove());
+          // Make the invoice fill the clone viewport cleanly
+          clonedEl.style.maxWidth = 'none';
+          clonedEl.style.boxShadow = 'none';
+        },
       });
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const imgData = canvas.toDataURL('image/jpeg', 0.97);
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const pageW = pdf.internal.pageSize.getWidth();
       const pageH = pdf.internal.pageSize.getHeight();
+      const ratio = canvas.height / canvas.width;
       const imgW = pageW;
-      const imgH = (canvas.height * imgW) / canvas.width;
-      // If taller than one page, scale to fit
-      const finalH = imgH > pageH ? pageH : imgH;
-      const finalW = imgH > pageH ? (canvas.width * finalH) / canvas.height : imgW;
-      const offsetX = (pageW - finalW) / 2;
-      pdf.addImage(imgData, 'JPEG', offsetX, 0, finalW, finalH);
+      const imgH = imgW * ratio;
+      // If the invoice fits on one page keep it, otherwise scale to fit
+      if (imgH <= pageH) {
+        pdf.addImage(imgData, 'JPEG', 0, 0, imgW, imgH);
+      } else {
+        const scaledW = pageH / ratio;
+        pdf.addImage(imgData, 'JPEG', (pageW - scaledW) / 2, 0, scaledW, pageH);
+      }
       pdf.save(`Invoice-${invoice.invoiceNumber.replace(/\//g, '-')}.pdf`);
+    } catch (err) {
+      console.error('PDF generation failed:', err);
+      alert('Could not generate PDF automatically. Use Print → Save as PDF instead.');
     } finally {
       setPdfLoading(false);
     }
@@ -335,10 +352,39 @@ export default function InvoiceDetail() {
 
       <style>{`
         @media print {
-          body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-          .print\\:hidden { display: none !important; }
-          .print\\:shadow-none { box-shadow: none !important; }
-          #invoice-content { margin: 0; max-width: 100% !important; }
+          @page {
+            size: A4 portrait;
+            margin: 8mm;
+          }
+          html, body {
+            height: auto !important;
+            overflow: visible !important;
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
+          /* Hide everything except the invoice */
+          body > * { display: none !important; }
+          #root > * { display: none !important; }
+          /* Show only the invoice content */
+          #invoice-content {
+            display: block !important;
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            font-size: 11px !important;
+          }
+          /* Prevent any element from creating extra blank pages */
+          * {
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          table { page-break-inside: auto; break-inside: auto; }
+          tr { page-break-inside: avoid; break-inside: avoid; }
         }
       `}</style>
     </Layout>
