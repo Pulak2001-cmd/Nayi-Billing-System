@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { useParams, Link } from 'wouter';
 import { useGetInvoice } from '@workspace/api-client-react';
 import { Layout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Printer, Download } from 'lucide-react';
 import { numberToIndianWords } from '@/lib/number-to-words';
 import logoImg from '@/assets/logo.png';
 import signatureImg from '@/assets/signature.png';
@@ -12,6 +13,38 @@ export default function InvoiceDetail() {
   const params = useParams<{ id: string }>();
   const invoiceId = params.id ? Number(params.id) : 0;
   const { data: invoice, isLoading } = useGetInvoice(invoiceId);
+  const [pdfLoading, setPdfLoading] = useState(false);
+
+  const handleDownloadPdf = async () => {
+    const el = document.getElementById('invoice-content');
+    if (!el || !invoice) return;
+    setPdfLoading(true);
+    try {
+      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf'),
+      ]);
+      const canvas = await html2canvas(el, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+      });
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const imgW = pageW;
+      const imgH = (canvas.height * imgW) / canvas.width;
+      // If taller than one page, scale to fit
+      const finalH = imgH > pageH ? pageH : imgH;
+      const finalW = imgH > pageH ? (canvas.width * finalH) / canvas.height : imgW;
+      const offsetX = (pageW - finalW) / 2;
+      pdf.addImage(imgData, 'JPEG', offsetX, 0, finalW, finalH);
+      pdf.save(`Invoice-${invoice.invoiceNumber.replace(/\//g, '-')}.pdf`);
+    } finally {
+      setPdfLoading(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -48,10 +81,21 @@ export default function InvoiceDetail() {
               Back
             </Button>
           </Link>
-          <Button onClick={() => window.print()} className="bg-primary hover:bg-primary/90" data-testid="button-print">
-            <Printer className="w-5 h-5 mr-2" />
-            Print Invoice
-          </Button>
+          <div className="flex gap-3">
+            <Button
+              onClick={handleDownloadPdf}
+              disabled={pdfLoading}
+              variant="outline"
+              data-testid="button-download-pdf"
+            >
+              <Download className="w-5 h-5 mr-2" />
+              {pdfLoading ? 'Generating…' : 'Download PDF'}
+            </Button>
+            <Button onClick={() => window.print()} className="bg-primary hover:bg-primary/90" data-testid="button-print">
+              <Printer className="w-5 h-5 mr-2" />
+              Print Invoice
+            </Button>
+          </div>
         </div>
 
         {/* ── INVOICE DOCUMENT ─────────────────────────────────────── */}
