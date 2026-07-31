@@ -116,6 +116,14 @@ export const CreateInvoiceResponse = zod.object({
 
 
 /**
+ * @summary Get the next auto-incremented invoice number
+ */
+export const GetNextInvoiceNumberResponse = zod.object({
+  "invoiceNumber": zod.string()
+})
+
+
+/**
  * @summary Get invoice statistics
  */
 export const GetInvoiceStatsResponse = zod.object({

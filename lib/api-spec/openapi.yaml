@@ -65,6 +65,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /invoices/next-number:
+    get:
+      operationId: getNextInvoiceNumber
+      tags: [invoices]
+      summary: Get the next auto-incremented invoice number
+      responses:
+        "200":
+          description: Next invoice number
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NextInvoiceNumber"
+
   /invoices/stats:
     get:
       operationId: getInvoiceStats
@@ -363,6 +376,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/InvoiceItemInput"
+
+    NextInvoiceNumber:
+      type: object
+      properties:
+        invoiceNumber:
+          type: string
+      required:
+        - invoiceNumber
 
     InvoiceStats:
       type: object

@@ -134,6 +134,10 @@ export interface InvoiceUpdate {
   items?: InvoiceItemInput[];
 }
 
+export interface NextInvoiceNumber {
+  invoiceNumber: string;
+}
+
 export interface InvoiceStats {
   totalInvoices: number;
   totalRevenue: number;

@@ -25,7 +25,8 @@ import type {
   Invoice,
   InvoiceInput,
   InvoiceStats,
-  InvoiceUpdate
+  InvoiceUpdate,
+  NextInvoiceNumber
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -280,6 +281,83 @@ export const useCreateInvoice = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getCreateInvoiceMutationOptions(options));
     }
+
+export const getGetNextInvoiceNumberUrl = () => {
+
+
+
+
+  return `/api/invoices/next-number`
+}
+
+/**
+ * @summary Get the next auto-incremented invoice number
+ */
+export const getNextInvoiceNumber = async ( options?: Parameters<typeof customFetch>[1]): Promise<NextInvoiceNumber> => {
+
+  return customFetch<NextInvoiceNumber>(getGetNextInvoiceNumberUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNextInvoiceNumberQueryKey = () => {
+    return [
+    `/api/invoices/next-number`
+    ] as const;
+    }
+
+
+export const getGetNextInvoiceNumberQueryOptions = <TData = Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNextInvoiceNumberQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNextInvoiceNumber>>> = ({ signal }) => getNextInvoiceNumber({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNextInvoiceNumberQueryResult = NonNullable<Awaited<ReturnType<typeof getNextInvoiceNumber>>>
+export type GetNextInvoiceNumberQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the next auto-incremented invoice number
+ */
+
+export function useGetNextInvoiceNumber<TData = Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNextInvoiceNumberQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetInvoiceStatsUrl = () => {
 

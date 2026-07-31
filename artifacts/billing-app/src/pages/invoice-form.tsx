@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCreateInvoice, getListInvoicesQueryKey, getGetInvoiceStatsQueryKey } from '@workspace/api-client-react';
+import { useCreateInvoice, useGetNextInvoiceNumber, getListInvoicesQueryKey, getGetInvoiceStatsQueryKey } from '@workspace/api-client-react';
 import type { InvoiceItemInput } from '@workspace/api-client-react';
 import { Layout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
@@ -40,8 +40,14 @@ export default function InvoiceForm() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const createInvoice = useCreateInvoice();
+  const { data: nextNumberData } = useGetNextInvoiceNumber();
 
-  const [invoiceNumber, setInvoiceNumber] = useState('NH/2025-2026/');
+  const [invoiceNumber, setInvoiceNumber] = useState('');
+
+  // Once the server returns the next number, pre-fill if field is still empty
+  if (nextNumberData?.invoiceNumber && invoiceNumber === '') {
+    setInvoiceNumber(nextNumberData.invoiceNumber);
+  }
   const [datedISO, setDatedISO] = useState(todayISO());
   const [consigneeName, setConsigneeName] = useState('THE DISTRICT MAGISTRATE');
   const [consigneeAddress, setConsigneeAddress] = useState('COLLECTORATE BUILDING, BERHAMPORE MURSHIDABAD');

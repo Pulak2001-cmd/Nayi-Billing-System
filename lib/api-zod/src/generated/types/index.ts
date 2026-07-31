@@ -14,3 +14,4 @@ export * from './invoiceItem';
 export * from './invoiceItemInput';
 export * from './invoiceStats';
 export * from './invoiceUpdate';
+export * from './nextInvoiceNumber';

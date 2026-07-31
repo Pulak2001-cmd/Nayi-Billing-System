@@ -70,6 +70,41 @@ async function getInvoiceWithItems(id: number) {
   return invoice ? normalizeInvoice(invoice) : null;
 }
 
+// Helper: current financial year string e.g. "2025-2026"
+function currentFinancialYear(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth() + 1; // 1-based
+  const startYear = m >= 4 ? y : y - 1;
+  return `${startYear}-${startYear + 1}`;
+}
+
+// GET /invoices/next-number — must be before /invoices/:id
+router.get("/invoices/next-number", async (req, res): Promise<void> => {
+  const fy = currentFinancialYear();
+  const prefix = `NH/${fy}/`;
+
+  // Find all invoice numbers matching current FY prefix, extract the numeric suffix
+  const rows = await db
+    .select({ invoiceNumber: invoicesTable.invoiceNumber })
+    .from(invoicesTable);
+
+  const numbers = rows
+    .map((r) => {
+      if (!r.invoiceNumber.startsWith(prefix)) return null;
+      const suffix = r.invoiceNumber.slice(prefix.length);
+      const n = parseInt(suffix, 10);
+      return isNaN(n) ? null : n;
+    })
+    .filter((n): n is number => n !== null);
+
+  const START = 400; // "0400"
+  const next = numbers.length > 0 ? Math.max(...numbers) + 1 : START;
+  const invoiceNumber = `${prefix}${String(next).padStart(4, "0")}`;
+
+  res.json({ invoiceNumber });
+});
+
 // GET /invoices
 router.get("/invoices", async (req, res): Promise<void> => {
   const invoices = await db.query.invoicesTable.findMany({
