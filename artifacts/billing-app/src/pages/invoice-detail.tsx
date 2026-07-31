@@ -341,7 +341,9 @@ function PartyBlock({
   return (
     <div style={{ fontSize: 12, lineHeight: 1.6 }}>
       <div style={{ fontWeight: 700, fontSize: 13 }}>{name || '—'}</div>
-      {address && <div style={{ color: '#444' }}>{address}</div>}
+      {address && address.split(/,\s*/).map((line, i) => (
+        <div key={i} style={{ color: '#444' }}>{line}</div>
+      ))}
       {(state || pin) && (
         <div style={{ color: '#555' }}>
           {state && `State: ${state}`}
