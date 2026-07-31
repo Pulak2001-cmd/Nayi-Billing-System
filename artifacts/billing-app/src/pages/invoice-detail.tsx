@@ -37,18 +37,13 @@ export default function InvoiceDetail() {
         },
       });
       const imgData = canvas.toDataURL('image/jpeg', 0.97);
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
+      // A4 width in mm; height calculated from the canvas aspect ratio so
+      // the page fits the content exactly — no blank space at the bottom.
+      const A4_W = 210; // mm
       const ratio = canvas.height / canvas.width;
-      const imgW = pageW;
-      const imgH = imgW * ratio;
-      if (imgH <= pageH) {
-        pdf.addImage(imgData, 'JPEG', 0, 0, imgW, imgH);
-      } else {
-        const scaledW = pageH / ratio;
-        pdf.addImage(imgData, 'JPEG', (pageW - scaledW) / 2, 0, scaledW, pageH);
-      }
+      const contentH = A4_W * ratio;
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [A4_W, contentH] });
+      pdf.addImage(imgData, 'JPEG', 0, 0, A4_W, contentH);
       pdf.save(`Invoice-${invoice.invoiceNumber.replace(/\//g, '-')}.pdf`);
     } catch (err) {
       console.error('PDF generation failed:', err);
