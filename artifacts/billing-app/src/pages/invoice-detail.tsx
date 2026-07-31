@@ -53,26 +53,37 @@ export default function InvoiceDetail() {
         import('html2canvas'),
         import('jspdf'),
       ]);
+      // Pin the render width to the invoice's design width so html2canvas
+      // doesn't capture the surrounding viewport (which causes right-side cutoff).
+      const INVOICE_W = 860;
+
       const canvas = await html2canvas(el, {
         scale: 2,
         useCORS: true,
         allowTaint: true,
         backgroundColor: '#ffffff',
         logging: false,
+        width: INVOICE_W,
+        windowWidth: INVOICE_W,
         onclone: (_clonedDoc, clonedEl) => {
+          // Strip stylesheets (oklch crash fix)
           _clonedDoc.querySelectorAll('link[rel="stylesheet"], style').forEach((s) => s.remove());
-          clonedEl.style.maxWidth = 'none';
+          // Force exact dimensions — no auto centering, no shadow, no outer border
+          clonedEl.style.width = `${INVOICE_W}px`;
+          clonedEl.style.minWidth = `${INVOICE_W}px`;
+          clonedEl.style.maxWidth = `${INVOICE_W}px`;
+          clonedEl.style.margin = '0';
           clonedEl.style.boxShadow = 'none';
+          clonedEl.style.border = 'none';
         },
       });
+
       const imgData = canvas.toDataURL('image/jpeg', 0.97);
-      // A4 width in mm; height calculated from the canvas aspect ratio so
-      // the page fits the content exactly — no blank space at the bottom.
-      const A4_W = 210; // mm
-      const ratio = canvas.height / canvas.width;
-      const contentH = A4_W * ratio;
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [A4_W, contentH] });
-      pdf.addImage(imgData, 'JPEG', 0, 0, A4_W, contentH);
+      // Custom page size = content size (no blank space at bottom)
+      const A4_W_MM = 210;
+      const contentH_MM = A4_W_MM * (canvas.height / canvas.width);
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [A4_W_MM, contentH_MM] });
+      pdf.addImage(imgData, 'JPEG', 0, 0, A4_W_MM, contentH_MM);
       pdf.save(`Invoice-${invoice.invoiceNumber.replace(/\//g, '-')}.pdf`);
     } catch (err) {
       console.error('PDF generation failed:', err);
