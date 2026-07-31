@@ -242,6 +242,12 @@ components:
           type: ["string", "null"]
         buyerPin:
           type: ["string", "null"]
+        buyerOrderNo:
+          type: ["string", "null"]
+        buyerOrderDate:
+          type: ["string", "null"]
+        purpose:
+          type: ["string", "null"]
         termsOfDelivery:
           type: ["string", "null"]
         modeOfPayment:
@@ -268,6 +274,9 @@ components:
         - buyerAddress
         - buyerState
         - buyerPin
+        - buyerOrderNo
+        - buyerOrderDate
+        - purpose
         - termsOfDelivery
         - modeOfPayment
         - totalAmount
@@ -297,6 +306,12 @@ components:
         buyerState:
           type: ["string", "null"]
         buyerPin:
+          type: ["string", "null"]
+        buyerOrderNo:
+          type: ["string", "null"]
+        buyerOrderDate:
+          type: ["string", "null"]
+        purpose:
           type: ["string", "null"]
         termsOfDelivery:
           type: ["string", "null"]
@@ -333,6 +348,12 @@ components:
         buyerState:
           type: ["string", "null"]
         buyerPin:
+          type: ["string", "null"]
+        buyerOrderNo:
+          type: ["string", "null"]
+        buyerOrderDate:
+          type: ["string", "null"]
+        purpose:
           type: ["string", "null"]
         termsOfDelivery:
           type: ["string", "null"]

@@ -28,6 +28,12 @@ export interface Invoice {
   /** @nullable */
   buyerPin: string | null;
   /** @nullable */
+  buyerOrderNo: string | null;
+  /** @nullable */
+  buyerOrderDate: string | null;
+  /** @nullable */
+  purpose: string | null;
+  /** @nullable */
   termsOfDelivery: string | null;
   /** @nullable */
   modeOfPayment: string | null;

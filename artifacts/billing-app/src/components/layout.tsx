@@ -23,7 +23,7 @@ export function Layout({ children }: LayoutProps) {
           <Link href="/" className="flex items-center gap-3">
             <img src={logoImg} alt="Nayi Haveli" className="w-10 h-10 rounded-md object-cover" />
             <div>
-              <h1 className="font-serif font-bold text-lg text-sidebar-foreground tracking-tight">NAYI HAVELI</h1>
+              <h1 className="font-serif font-bold text-lg text-sidebar-foreground tracking-tight">NAYE HAVELI</h1>
               <p className="text-xs text-sidebar-foreground/70 font-medium">Billing System</p>
             </div>
           </Link>
