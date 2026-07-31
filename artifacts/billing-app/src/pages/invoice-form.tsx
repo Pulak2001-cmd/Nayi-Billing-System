@@ -43,10 +43,10 @@ export default function InvoiceForm() {
 
   const [invoiceNumber, setInvoiceNumber] = useState('NH/2025-2026/');
   const [datedISO, setDatedISO] = useState(todayISO());
-  const [consigneeName, setConsigneeName] = useState('');
-  const [consigneeAddress, setConsigneeAddress] = useState('');
-  const [consigneeState, setConsigneeState] = useState('');
-  const [consigneePin, setConsigneePin] = useState('');
+  const [consigneeName, setConsigneeName] = useState('THE DISTRICT MAGISTRATE');
+  const [consigneeAddress, setConsigneeAddress] = useState('COLLECTORATE BUILDING, BERHAMPORE MURSHIDABAD');
+  const [consigneeState, setConsigneeState] = useState('West Bengal, Code: 19');
+  const [consigneePin, setConsigneePin] = useState('742101');
   const [buyerName, setBuyerName] = useState('');
   const [buyerAddress, setBuyerAddress] = useState('');
   const [buyerState, setBuyerState] = useState('');
@@ -55,7 +55,7 @@ export default function InvoiceForm() {
   const [buyerOrderDate, setBuyerOrderDate] = useState('');
   const [purpose, setPurpose] = useState('');
   const [termsOfDelivery, setTermsOfDelivery] = useState('');
-  const [modeOfPayment, setModeOfPayment] = useState('');
+  const [modeOfPayment, setModeOfPayment] = useState('A/C Payee');
 
   const [items, setItems] = useState<InvoiceFormItem[]>([
     { id: '1', description: '', hsnSac: '', quantity: 1, unit: 'NOS.', rate: 0 },
