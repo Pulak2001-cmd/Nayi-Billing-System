@@ -146,7 +146,7 @@ export default function InvoiceForm() {
 
   return (
     <Layout>
-      <div className="p-8 space-y-6">
+      <div className="p-4 md:p-8 space-y-4 md:space-y-6">
         <div className="flex items-center gap-4">
           <Link href="/invoices">
             <Button variant="outline" size="icon" data-testid="button-back">
@@ -154,10 +154,10 @@ export default function InvoiceForm() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-4xl font-serif font-bold text-foreground mb-2" data-testid="text-page-title">
+            <h1 className="text-2xl md:text-4xl font-serif font-bold text-foreground mb-1" data-testid="text-page-title">
               Create Invoice
             </h1>
-            <p className="text-muted-foreground">Fill in the details to generate a new tax invoice</p>
+            <p className="text-sm text-muted-foreground">Fill in the details to generate a new tax invoice</p>
           </div>
         </div>
 

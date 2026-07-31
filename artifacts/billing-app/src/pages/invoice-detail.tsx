@@ -72,37 +72,40 @@ export default function InvoiceDetail() {
 
   return (
     <Layout>
-      <div className="p-6 space-y-4">
+      <div className="p-3 md:p-6 space-y-3 md:space-y-4">
         {/* Action bar */}
-        <div className="flex items-center justify-between print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
           <Link href="/invoices">
-            <Button variant="outline" data-testid="button-back">
-              <ArrowLeft className="w-5 h-5 mr-2" />
+            <Button variant="outline" size="sm" data-testid="button-back">
+              <ArrowLeft className="w-4 h-4 mr-1" />
               Back
             </Button>
           </Link>
-          <div className="flex gap-3">
+          <div className="flex gap-2">
             <Button
               onClick={handleDownloadPdf}
               disabled={pdfLoading}
               variant="outline"
+              size="sm"
               data-testid="button-download-pdf"
             >
-              <Download className="w-5 h-5 mr-2" />
+              <Download className="w-4 h-4 mr-1" />
               {pdfLoading ? 'Generating…' : 'Download PDF'}
             </Button>
-            <Button onClick={() => window.print()} className="bg-primary hover:bg-primary/90" data-testid="button-print">
-              <Printer className="w-5 h-5 mr-2" />
-              Print Invoice
+            <Button onClick={() => window.print()} size="sm" className="bg-primary hover:bg-primary/90" data-testid="button-print">
+              <Printer className="w-4 h-4 mr-1" />
+              Print
             </Button>
           </div>
         </div>
 
         {/* ── INVOICE DOCUMENT ─────────────────────────────────────── */}
+        {/* On mobile: horizontally scrollable so the A4 layout is preserved for printing/PDF */}
+        <div className="overflow-x-auto -mx-3 md:mx-0 px-3 md:px-0">
         <div
           id="invoice-content"
           className="bg-white text-gray-900 shadow-2xl print:shadow-none"
-          style={{ fontFamily: "'Times New Roman', serif", maxWidth: 860, margin: '0 auto' }}
+          style={{ fontFamily: "'Times New Roman', serif", maxWidth: 860, margin: '0 auto', minWidth: 640 }}
         >
           {/* Gold top accent bar */}
           <div style={{ background: 'linear-gradient(90deg,#7c5c1e 0%,#c9a84c 40%,#7c5c1e 100%)', height: 6 }} />
@@ -327,7 +330,8 @@ export default function InvoiceDetail() {
           </div>
           <div style={{ background: 'linear-gradient(90deg,#7c5c1e 0%,#c9a84c 40%,#7c5c1e 100%)', height: 4 }} />
         </div>
-      </div>
+        </div>{/* end scroll wrapper */}
+      </div>{/* end outer container */}
 
       <style>{`
         @media print {

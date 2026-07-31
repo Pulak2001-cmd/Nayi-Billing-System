@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { LayoutDashboard, FileText, Plus } from 'lucide-react';
+import { LayoutDashboard, FileText, Plus, Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import logoImg from '@/assets/logo.jpg';
+import logoImg from '@/assets/logo.png';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -9,6 +10,7 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const navItems = [
     { path: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -17,11 +19,11 @@ export function Layout({ children }: LayoutProps) {
 
   return (
     <div className="flex min-h-[100dvh] bg-background">
-      {/* Sidebar */}
-      <aside className="w-64 bg-sidebar border-r border-sidebar-border flex flex-col">
+      {/* ── DESKTOP SIDEBAR ── */}
+      <aside className="hidden md:flex w-64 bg-sidebar border-r border-sidebar-border flex-col flex-shrink-0">
         <div className="p-6 border-b border-sidebar-border">
           <Link href="/" className="flex items-center gap-3">
-            <img src={logoImg} alt="Nayi Haveli" className="w-10 h-10 rounded-md object-cover" />
+            <img src={logoImg} alt="Naye Haveli" className="h-10 w-auto object-contain" />
             <div>
               <h1 className="font-serif font-bold text-lg text-sidebar-foreground tracking-tight">NAYE HAVELI</h1>
               <p className="text-xs text-sidebar-foreground/70 font-medium">Billing System</p>
@@ -72,8 +74,68 @@ export function Layout({ children }: LayoutProps) {
         </div>
       </aside>
 
-      {/* Main content */}
-      <main className="flex-1 overflow-auto">{children}</main>
+      {/* ── MOBILE HEADER ── */}
+      <div className="md:hidden fixed top-0 left-0 right-0 z-50 bg-sidebar border-b border-sidebar-border flex items-center justify-between px-4 h-14 shadow-md">
+        <Link href="/" className="flex items-center gap-2" onClick={() => setMenuOpen(false)}>
+          <img src={logoImg} alt="Naye Haveli" className="h-8 w-auto object-contain" />
+          <span className="font-serif font-bold text-sidebar-foreground tracking-tight text-base">NAYE HAVELI</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/invoices/new" onClick={() => setMenuOpen(false)}>
+            <Button size="sm" className="bg-sidebar-primary text-sidebar-primary-foreground h-8 px-3">
+              <Plus className="w-4 h-4 mr-1" />
+              New
+            </Button>
+          </Link>
+          <button
+            onClick={() => setMenuOpen((o) => !o)}
+            className="text-sidebar-foreground p-1 rounded"
+            aria-label="Toggle menu"
+          >
+            {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile slide-down menu */}
+      {menuOpen && (
+        <div className="md:hidden fixed top-14 left-0 right-0 z-40 bg-sidebar border-b border-sidebar-border shadow-lg">
+          <nav className="p-3 space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = location === item.path;
+              return (
+                <Link
+                  key={item.path}
+                  href={item.path}
+                  onClick={() => setMenuOpen(false)}
+                  className={`flex items-center gap-3 px-4 py-3 rounded-lg font-medium transition-all ${
+                    isActive
+                      ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                      : 'text-sidebar-foreground hover:bg-sidebar-accent'
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      )}
+
+      {/* Backdrop for mobile menu */}
+      {menuOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-30 bg-black/30"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+
+      {/* ── MAIN CONTENT ── */}
+      <main className="flex-1 overflow-auto md:pt-0 pt-14 min-w-0">
+        {children}
+      </main>
     </div>
   );
 }

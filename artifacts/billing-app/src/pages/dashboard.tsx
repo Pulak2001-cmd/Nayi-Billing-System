@@ -11,43 +11,33 @@ export default function Dashboard() {
   if (isLoading) {
     return (
       <Layout>
-        <div className="p-8 space-y-8">
+        <div className="p-4 md:p-8 space-y-6 md:space-y-8">
           <div>
-            <Skeleton className="h-10 w-48 mb-2" />
-            <Skeleton className="h-5 w-96" />
+            <Skeleton className="h-8 md:h-10 w-40 mb-2" />
+            <Skeleton className="h-4 w-64" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6">
             {[...Array(4)].map((_, i) => (
-              <Skeleton key={i} className="h-36 rounded-lg" />
+              <Skeleton key={i} className="h-28 md:h-36 rounded-lg" />
             ))}
           </div>
-          <Skeleton className="h-96 rounded-lg" />
+          <Skeleton className="h-64 md:h-96 rounded-lg" />
         </div>
       </Layout>
     );
   }
 
   const statCards = [
-    {
-      title: 'Total Invoices',
-      value: stats?.totalInvoices || 0,
-      icon: FileText,
-      color: 'text-chart-1',
-    },
+    { title: 'Total Invoices', value: stats?.totalInvoices || 0, icon: FileText, color: 'text-chart-1' },
     {
       title: 'Total Revenue',
       value: `₹${(stats?.totalRevenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       icon: IndianRupee,
       color: 'text-chart-2',
     },
+    { title: 'This Month', value: stats?.thisMonthInvoices || 0, icon: Calendar, color: 'text-chart-3' },
     {
-      title: 'This Month Invoices',
-      value: stats?.thisMonthInvoices || 0,
-      icon: Calendar,
-      color: 'text-chart-3',
-    },
-    {
-      title: 'This Month Revenue',
+      title: 'Month Revenue',
       value: `₹${(stats?.thisMonthRevenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       icon: TrendingUp,
       color: 'text-chart-4',
@@ -56,27 +46,31 @@ export default function Dashboard() {
 
   return (
     <Layout>
-      <div className="p-8 space-y-8">
+      <div className="p-4 md:p-8 space-y-6 md:space-y-8">
         <div>
-          <h1 className="text-4xl font-serif font-bold text-foreground mb-2" data-testid="text-page-title">
+          <h1 className="text-2xl md:text-4xl font-serif font-bold text-foreground mb-1" data-testid="text-page-title">
             Dashboard
           </h1>
-          <p className="text-muted-foreground">Overview of your billing activity</p>
+          <p className="text-sm text-muted-foreground">Overview of your billing activity</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {/* Stat cards — 2 cols on mobile, 4 on large */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6">
           {statCards.map((stat) => {
             const Icon = stat.icon;
             return (
               <Card key={stat.title} className="border-card-border bg-card">
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-muted-foreground">
+                <CardHeader className="flex flex-row items-center justify-between pb-1 p-3 md:p-6 md:pb-2">
+                  <CardTitle className="text-xs md:text-sm font-medium text-muted-foreground leading-tight">
                     {stat.title}
                   </CardTitle>
-                  <Icon className={`w-5 h-5 ${stat.color}`} />
+                  <Icon className={`w-4 h-4 md:w-5 md:h-5 flex-shrink-0 ${stat.color}`} />
                 </CardHeader>
-                <CardContent>
-                  <div className="text-3xl font-serif font-bold text-foreground" data-testid={`stat-${stat.title.toLowerCase().replace(/\s+/g, '-')}`}>
+                <CardContent className="p-3 pt-0 md:p-6 md:pt-0">
+                  <div
+                    className="text-xl md:text-3xl font-serif font-bold text-foreground break-all"
+                    data-testid={`stat-${stat.title.toLowerCase().replace(/\s+/g, '-')}`}
+                  >
                     {stat.value}
                   </div>
                 </CardContent>
@@ -85,57 +79,78 @@ export default function Dashboard() {
           })}
         </div>
 
+        {/* Recent invoices */}
         <Card className="border-card-border bg-card">
-          <CardHeader>
-            <CardTitle className="text-xl font-serif">Recent Invoices</CardTitle>
+          <CardHeader className="p-4 md:p-6">
+            <CardTitle className="text-lg md:text-xl font-serif">Recent Invoices</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-0 md:p-6 md:pt-0">
             {!stats?.recentInvoices || stats.recentInvoices.length === 0 ? (
-              <div className="text-center py-12">
-                <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <p className="text-muted-foreground mb-4">No invoices yet</p>
-                <Link href="/invoices/new" className="text-primary hover:underline font-medium">
+              <div className="text-center py-10 px-4">
+                <FileText className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+                <p className="text-muted-foreground mb-3 text-sm">No invoices yet</p>
+                <Link href="/invoices/new" className="text-primary hover:underline font-medium text-sm">
                   Create your first invoice
                 </Link>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Invoice No.</th>
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Date</th>
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Buyer</th>
-                      <th className="text-right py-3 px-4 text-sm font-semibold text-muted-foreground">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {stats.recentInvoices.map((invoice) => (
-                      <tr
-                        key={invoice.id}
-                        className="border-b border-border hover:bg-muted/50 transition-colors"
-                        data-testid={`row-invoice-${invoice.id}`}
-                      >
-                        <td className="py-3 px-4">
-                          <Link
-                            href={`/invoices/${invoice.id}`}
-                            className="font-mono text-sm text-primary hover:underline font-medium"
-                          >
-                            {invoice.invoiceNumber}
-                          </Link>
-                        </td>
-                        <td className="py-3 px-4 text-sm text-foreground">
-                          {invoice.dated}
-                        </td>
-                        <td className="py-3 px-4 text-sm text-foreground">{invoice.buyerName || '—'}</td>
-                        <td className="py-3 px-4 text-right font-semibold text-foreground">
+              <>
+                {/* Mobile: card list */}
+                <div className="md:hidden divide-y divide-border">
+                  {stats.recentInvoices.map((invoice) => (
+                    <Link
+                      key={invoice.id}
+                      href={`/invoices/${invoice.id}`}
+                      className="flex items-center justify-between px-4 py-3 hover:bg-muted/50 transition-colors"
+                      data-testid={`row-invoice-${invoice.id}`}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono text-xs font-semibold text-primary truncate">{invoice.invoiceNumber}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated}</p>
+                        <p className="text-xs text-foreground mt-0.5 truncate">{invoice.buyerName || '—'}</p>
+                      </div>
+                      <div className="text-right flex-shrink-0 ml-3">
+                        <p className="font-semibold text-sm text-foreground">
                           ₹{invoice.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </td>
+                        </p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+                {/* Desktop: table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-border">
+                        <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Invoice No.</th>
+                        <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Date</th>
+                        <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Buyer</th>
+                        <th className="text-right py-3 px-4 text-sm font-semibold text-muted-foreground">Amount</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {stats.recentInvoices.map((invoice) => (
+                        <tr
+                          key={invoice.id}
+                          className="border-b border-border hover:bg-muted/50 transition-colors"
+                          data-testid={`row-invoice-${invoice.id}`}
+                        >
+                          <td className="py-3 px-4">
+                            <Link href={`/invoices/${invoice.id}`} className="font-mono text-sm text-primary hover:underline font-medium">
+                              {invoice.invoiceNumber}
+                            </Link>
+                          </td>
+                          <td className="py-3 px-4 text-sm text-foreground">{invoice.dated}</td>
+                          <td className="py-3 px-4 text-sm text-foreground">{invoice.buyerName || '—'}</td>
+                          <td className="py-3 px-4 text-right font-semibold text-foreground">
+                            ₹{invoice.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
