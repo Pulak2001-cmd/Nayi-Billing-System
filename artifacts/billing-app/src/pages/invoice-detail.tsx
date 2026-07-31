@@ -53,8 +53,6 @@ export default function InvoiceDetail() {
         import('html2canvas'),
         import('jspdf'),
       ]);
-      // Pin the render width to the invoice's design width so html2canvas
-      // doesn't capture the surrounding viewport (which causes right-side cutoff).
       const INVOICE_W = 860;
 
       const canvas = await html2canvas(el, {
@@ -65,21 +63,48 @@ export default function InvoiceDetail() {
         logging: false,
         width: INVOICE_W,
         windowWidth: INVOICE_W,
-        onclone: (_clonedDoc, clonedEl) => {
-          // Strip stylesheets (oklch crash fix)
-          _clonedDoc.querySelectorAll('link[rel="stylesheet"], style').forEach((s) => s.remove());
-          // Force exact dimensions — no auto centering, no shadow, no outer border
+        onclone: (clonedDoc, clonedEl) => {
+          // ── Step 1: strip all stylesheets (oklch crash fix) ──────────
+          clonedDoc.querySelectorAll('link[rel="stylesheet"], style').forEach((s) => s.remove());
+
+          // ── Step 2: fully isolate the invoice in a clean body ────────
+          // Without isolation, the collapsed page layout (sidebar, wrappers,
+          // etc.) renders at the narrow windowWidth and can bleed into the
+          // invoice capture bounds, causing the formatting mess in the PDF.
+          const body = clonedDoc.body;
+          const html = clonedDoc.documentElement;
+
+          // Remove every other child from body, keeping clonedEl alive
+          Array.from(body.children).forEach((c) => {
+            if (!c.contains(clonedEl)) c.remove();
+          });
+
+          // Reset body / html so there's no stray margin/padding
+          body.style.cssText = 'margin:0;padding:0;background:#fff;width:860px;';
+          html.style.cssText = 'margin:0;padding:0;background:#fff;';
+
+          // Walk up from clonedEl to body, removing siblings on each level
+          let node: HTMLElement = clonedEl;
+          while (node.parentElement && node.parentElement !== body) {
+            const parent = node.parentElement;
+            Array.from(parent.children).forEach((c) => { if (c !== node) c.remove(); });
+            // Reset any wrapper styles that could constrain width / add overflow
+            parent.style.cssText = 'margin:0;padding:0;overflow:visible;background:transparent;display:block;width:100%;';
+            node = parent;
+          }
+
+          // ── Step 3: reset the invoice element itself ──────────────────
           clonedEl.style.width = `${INVOICE_W}px`;
           clonedEl.style.minWidth = `${INVOICE_W}px`;
           clonedEl.style.maxWidth = `${INVOICE_W}px`;
           clonedEl.style.margin = '0';
           clonedEl.style.boxShadow = 'none';
-          clonedEl.style.border = 'none';
+          clonedEl.style.position = 'static';
         },
       });
 
       const imgData = canvas.toDataURL('image/jpeg', 0.97);
-      // Custom page size = content size (no blank space at bottom)
+      // Custom page size = exact content height — no blank space at bottom
       const A4_W_MM = 210;
       const contentH_MM = A4_W_MM * (canvas.height / canvas.width);
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [A4_W_MM, contentH_MM] });
