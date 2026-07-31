@@ -15,7 +15,6 @@ export default function InvoiceDetail() {
   const params = useParams<{ id: string }>();
   const invoiceId = params.id ? Number(params.id) : 0;
   const { data: invoice, isLoading } = useGetInvoice(invoiceId);
-  const [pdfLoading, setPdfLoading] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -44,78 +43,57 @@ export default function InvoiceDetail() {
     );
   };
 
-  const handleDownloadPdf = async () => {
+  const handleDownloadPdf = () => {
     const el = document.getElementById('invoice-content');
     if (!el || !invoice) return;
-    setPdfLoading(true);
-    try {
-      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-        import('html2canvas'),
-        import('jspdf'),
-      ]);
-      const INVOICE_W = 860;
 
-      const canvas = await html2canvas(el, {
-        scale: 2,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: '#ffffff',
-        logging: false,
-        width: INVOICE_W,
-        windowWidth: INVOICE_W,
-        onclone: (clonedDoc, clonedEl) => {
-          // ── Step 1: strip all stylesheets (oklch crash fix) ──────────
-          clonedDoc.querySelectorAll('link[rel="stylesheet"], style').forEach((s) => s.remove());
-
-          // ── Step 2: fully isolate the invoice in a clean body ────────
-          // Without isolation, the collapsed page layout (sidebar, wrappers,
-          // etc.) renders at the narrow windowWidth and can bleed into the
-          // invoice capture bounds, causing the formatting mess in the PDF.
-          const body = clonedDoc.body;
-          const html = clonedDoc.documentElement;
-
-          // Remove every other child from body, keeping clonedEl alive
-          Array.from(body.children).forEach((c) => {
-            if (!c.contains(clonedEl)) c.remove();
-          });
-
-          // Reset body / html so there's no stray margin/padding
-          body.style.cssText = 'margin:0;padding:0;background:#fff;width:860px;';
-          html.style.cssText = 'margin:0;padding:0;background:#fff;';
-
-          // Walk up from clonedEl to body, removing siblings on each level
-          let node: HTMLElement = clonedEl;
-          while (node.parentElement && node.parentElement !== body) {
-            const parent = node.parentElement;
-            Array.from(parent.children).forEach((c) => { if (c !== node) c.remove(); });
-            // Reset any wrapper styles that could constrain width / add overflow
-            parent.style.cssText = 'margin:0;padding:0;overflow:visible;background:transparent;display:block;width:100%;';
-            node = parent;
-          }
-
-          // ── Step 3: reset the invoice element itself ──────────────────
-          clonedEl.style.width = `${INVOICE_W}px`;
-          clonedEl.style.minWidth = `${INVOICE_W}px`;
-          clonedEl.style.maxWidth = `${INVOICE_W}px`;
-          clonedEl.style.margin = '0';
-          clonedEl.style.boxShadow = 'none';
-          clonedEl.style.position = 'static';
-        },
-      });
-
-      const imgData = canvas.toDataURL('image/jpeg', 0.97);
-      // Custom page size = exact content height — no blank space at bottom
-      const A4_W_MM = 210;
-      const contentH_MM = A4_W_MM * (canvas.height / canvas.width);
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [A4_W_MM, contentH_MM] });
-      pdf.addImage(imgData, 'JPEG', 0, 0, A4_W_MM, contentH_MM);
-      pdf.save(`Invoice-${invoice.invoiceNumber.replace(/\//g, '-')}.pdf`);
-    } catch (err) {
-      console.error('PDF generation failed:', err);
-      alert('Could not generate PDF automatically. Use Print → Save as PDF instead.');
-    } finally {
-      setPdfLoading(false);
+    // Use the browser's native print engine — it fully supports flexbox/grid
+    // and always produces true A4. html2canvas doesn't render flex/grid reliably.
+    const win = window.open('', '_blank', 'width=920,height=700,left=100,top=80');
+    if (!win) {
+      alert('Popups are blocked — please allow popups for this page, then try again.\nAlternatively, use the Print button and choose "Save as PDF".');
+      return;
     }
+
+    // Grab the base URL so relative asset paths (logo, signature) resolve correctly
+    const base = `${window.location.origin}`;
+
+    win.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Invoice ${invoice.invoiceNumber}</title>
+  <base href="${base}/" />
+  <style>
+    @page { size: A4 portrait; margin: 8mm; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    body {
+      margin: 0; padding: 0;
+      font-family: 'Times New Roman', Georgia, serif;
+      background: #ffffff;
+    }
+    table { border-collapse: collapse; width: 100%; }
+    img { display: block; }
+  </style>
+</head>
+<body>
+${el.outerHTML}
+<script>
+  // Auto-print once images are loaded, then close
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      window.print();
+    }, 500);
+  });
+  window.onafterprint = function () { window.close(); };
+<\/script>
+</body>
+</html>`);
+    win.document.close();
   };
 
   if (isLoading) {
@@ -161,13 +139,12 @@ export default function InvoiceDetail() {
           <div className="flex gap-2">
             <Button
               onClick={handleDownloadPdf}
-              disabled={pdfLoading}
               variant="outline"
               size="sm"
               data-testid="button-download-pdf"
             >
               <Download className="w-4 h-4 mr-1" />
-              {pdfLoading ? 'Generating…' : 'Download PDF'}
+              Download PDF
             </Button>
             <Button
               onClick={() => window.print()}
