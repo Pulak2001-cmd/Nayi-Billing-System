@@ -372,7 +372,7 @@ ${el.outerHTML}
                   <div style={{ borderLeft: `1px solid ${border}`, paddingLeft: 24 }}>
                     <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.5, color: '#888', marginBottom: 2 }}>IFS Code</div>
                     <div style={{ fontSize: 17, fontWeight: 800, color: '#b8860b', letterSpacing: 2, fontFamily: "'Courier New', monospace" }}>
-                      ICIC0003531
+                      ICIC0003331
                     </div>
                   </div>
                 </div>
