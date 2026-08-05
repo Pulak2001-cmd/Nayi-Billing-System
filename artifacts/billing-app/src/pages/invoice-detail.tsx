@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Layout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Printer, Download, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, Pencil, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { numberToIndianWords } from '@/lib/number-to-words';
 import logoImg from '@/assets/logo.png';
@@ -145,14 +145,6 @@ ${el.outerHTML}
             >
               <Download className="w-4 h-4 mr-1" />
               Download PDF
-            </Button>
-            <Button
-              onClick={() => window.print()}
-              size="sm"
-              variant="outline"
-              data-testid="button-print"
-            >
-              <Printer className="w-4 h-4 mr-1" />Print
             </Button>
             <Link href={`/invoices/${invoiceId}/edit`}>
               <Button size="sm" variant="outline" data-testid="button-edit">
