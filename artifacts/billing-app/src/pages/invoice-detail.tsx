@@ -344,6 +344,35 @@ ${el.outerHTML}
               <span style={{ color: '#555' }}>NIL</span>
             </div>
 
+            {/* ── BANK DETAILS ──────────────────────────────────────── */}
+            <div style={{ padding: '10px 24px', borderBottom: `1.5px solid ${border}`, background: stripe }}>
+              <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.5, color: labelC, marginBottom: 6 }}>
+                Bank Details
+              </div>
+              <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap', fontSize: 12 }}>
+                <div>
+                  <span style={{ fontWeight: 600, color: '#555' }}>Bank Name: </span>
+                  <span style={{ color: '#111' }}>ICICI Bank</span>
+                </div>
+                <div>
+                  <span style={{ fontWeight: 600, color: '#555' }}>Branch: </span>
+                  <span style={{ color: '#111' }}>Berhampore – Tagore Road Branch</span>
+                </div>
+                <div>
+                  <span style={{ fontWeight: 600, color: '#555' }}>A/C No.: </span>
+                  <span style={{ color: '#111', fontWeight: 700 }}>333105006445</span>
+                </div>
+                <div>
+                  <span style={{ fontWeight: 600, color: '#555' }}>IFS Code: </span>
+                  <span style={{ color: '#111', fontWeight: 700 }}>ICIC0003531</span>
+                </div>
+                <div>
+                  <span style={{ fontWeight: 600, color: '#555' }}>Account Type: </span>
+                  <span style={{ color: '#111' }}>Current Account</span>
+                </div>
+              </div>
+            </div>
+
             {/* ── DECLARATION + SIGNATURE ───────────────────────────── */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
               <div style={{ padding: '14px 24px', borderRight: `1px solid ${border}` }}>
