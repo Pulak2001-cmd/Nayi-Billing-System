@@ -205,92 +205,89 @@ ${el.outerHTML}
               maxWidth: 860,
               minWidth: 640,
               margin: '0 auto',
-              boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
+              boxShadow: '0 8px 32px rgba(26,58,42,0.13)',
               border: `1.5px solid ${border}`,
+              borderRadius: 2,
+              overflow: 'hidden',
             }}
           >
-            {/* Top accent rule */}
-            <div style={{ height: 5, background: green }} />
+            {/* Top tri-colour accent */}
+            <div style={{ display: 'flex', height: 6 }}>
+              <div style={{ flex: 1, background: gold }} />
+              <div style={{ flex: 3, background: green }} />
+              <div style={{ flex: 1, background: gold }} />
+            </div>
 
             {/* ── LETTERHEAD ────────────────────────────────────────── */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 20, padding: '20px 28px 16px', borderBottom: `1.5px solid ${border}` }}>
-              {/* Logo in a small framed box */}
-              <div style={{ background: '#111', padding: 6, borderRadius: 6, flexShrink: 0 }}>
-                <img src={logoImg} alt="Naye Haveli" style={{ height: 64, width: 'auto', display: 'block' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '18px 28px 14px', background: '#fff', borderBottom: `1.5px solid ${border}` }}>
+              {/* Logo */}
+              <div style={{ background: '#111', padding: 6, borderRadius: 6, flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.25)' }}>
+                <img src={logoImg} alt="Naye Haveli" style={{ height: 60, width: 'auto', display: 'block' }} />
               </div>
 
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 22, fontWeight: 800, color: green, letterSpacing: 2, textTransform: 'uppercase' }}>
+                <div style={{ fontSize: 24, fontWeight: 900, color: green, letterSpacing: 3, textTransform: 'uppercase', lineHeight: 1 }}>
                   Naye Haveli
                 </div>
-                <div style={{ fontSize: 11, color: '#555', marginTop: 3, lineHeight: 1.55 }}>
+                <div style={{ width: 48, height: 2, background: gold, margin: '5px 0 6px' }} />
+                <div style={{ fontSize: 10.5, color: '#666', lineHeight: 1.6 }}>
                   50-60/1 Dr. Rejaul Karim M.M.C Market, Berhampore, Murshidabad – 742101<br />
-                  State: West Bengal
+                  State: West Bengal &nbsp;|&nbsp; GSTIN: 19XXXXXXXXXXXXXXX
                 </div>
               </div>
 
+              {/* TAX INVOICE badge */}
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: green, letterSpacing: 1, textTransform: 'uppercase' }}>
+                <div style={{
+                  display: 'inline-block',
+                  background: green, color: '#fff',
+                  fontSize: 13, fontWeight: 800, letterSpacing: 2,
+                  textTransform: 'uppercase',
+                  padding: '5px 14px', borderRadius: 3,
+                  marginBottom: 10,
+                }}>
                   TAX INVOICE
                 </div>
-                <div style={{ marginTop: 6, fontSize: 11, color: '#444' }}>
-                  <span style={{ fontWeight: 700 }}>Invoice No.:</span> {invoice.invoiceNumber}
-                </div>
-                <div style={{ fontSize: 11, color: '#444', marginTop: 2 }}>
-                  <span style={{ fontWeight: 700 }}>Date:</span> {invoice.dated}
+                <div style={{ fontSize: 11.5, color: '#333', lineHeight: 1.8 }}>
+                  <div><span style={{ color: '#888', fontWeight: 600 }}>Invoice No. </span><span style={{ fontWeight: 800, color: green }}>{invoice.invoiceNumber}</span></div>
+                  <div><span style={{ color: '#888', fontWeight: 600 }}>Date&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </span><span style={{ fontWeight: 700 }}>{invoice.dated}</span></div>
                 </div>
               </div>
             </div>
 
             {/* ── PARTY GRID ────────────────────────────────────────── */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: `1.5px solid ${border}` }}>
-              {/* Invoice Details */}
-              <div style={{ padding: '14px 24px', borderRight: `1px solid ${border}` }}>
-                <SLabel color={labelC}>Invoice Details</SLabel>
+              <div style={{ padding: '13px 22px', borderRight: `1px solid ${border}` }}>
+                <SLabel color={green}>Invoice Details</SLabel>
                 <MetaRow label="Invoice No." value={invoice.invoiceNumber} gold={gold} />
                 <MetaRow label="Date" value={invoice.dated} gold={gold} />
                 <MetaRow label="Mode of Payment" value={invoice.modeOfPayment || '—'} gold={gold} />
                 <MetaRow label="State Code" value="19" gold={gold} />
                 <MetaRow label="Delivery Note" value="—" gold={gold} />
               </div>
-              {/* Consignee */}
-              <div style={{ padding: '14px 24px' }}>
-                <SLabel color={labelC}>Consignee (Ship To)</SLabel>
-                <PartyBlock
-                  name={invoice.consigneeName}
-                  address={invoice.consigneeAddress}
-                  state={invoice.consigneeState}
-                  pin={invoice.consigneePin}
-                  green={green}
-                />
+              <div style={{ padding: '13px 22px' }}>
+                <SLabel color={green}>Consignee (Ship To)</SLabel>
+                <PartyBlock name={invoice.consigneeName} address={invoice.consigneeAddress} state={invoice.consigneeState} pin={invoice.consigneePin} green={green} />
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: `1.5px solid ${border}` }}>
-              {/* Buyer's Order */}
-              <div style={{ padding: '14px 24px', borderRight: `1px solid ${border}` }}>
-                <SLabel color={labelC}>Buyer's Order</SLabel>
+              <div style={{ padding: '13px 22px', borderRight: `1px solid ${border}` }}>
+                <SLabel color={green}>Buyer's Order</SLabel>
                 <MetaRow label="Order No." value={invoice.buyerOrderNo || '—'} gold={gold} />
                 <MetaRow label="Order Date" value={invoice.buyerOrderDate || '—'} gold={gold} />
               </div>
-              {/* Buyer */}
-              <div style={{ padding: '14px 24px' }}>
-                <SLabel color={labelC}>Buyer (Bill To)</SLabel>
-                <PartyBlock
-                  name={invoice.buyerName}
-                  address={invoice.buyerAddress}
-                  state={invoice.buyerState}
-                  pin={invoice.buyerPin}
-                  green={green}
-                />
+              <div style={{ padding: '13px 22px' }}>
+                <SLabel color={green}>Buyer (Bill To)</SLabel>
+                <PartyBlock name={invoice.buyerName} address={invoice.buyerAddress} state={invoice.buyerState} pin={invoice.buyerPin} green={green} />
               </div>
             </div>
 
             {/* Purpose / Terms */}
             {(invoice.purpose || invoice.termsOfDelivery) && (
-              <div style={{ padding: '9px 24px', borderBottom: `1.5px solid ${border}`, background: stripe, fontSize: 12 }}>
+              <div style={{ padding: '8px 22px', borderBottom: `1.5px solid ${border}`, background: stripe, fontSize: 11.5 }}>
                 <span style={{ fontWeight: 700, color: labelC }}>Purpose / Terms of Delivery: </span>
-                {invoice.purpose || invoice.termsOfDelivery}
+                <span style={{ color: '#333' }}>{invoice.purpose || invoice.termsOfDelivery}</span>
               </div>
             )}
 
@@ -310,8 +307,8 @@ ${el.outerHTML}
               <tbody>
                 {invoice.items.map((item, idx) => (
                   <tr key={item.id} style={{ background: idx % 2 === 0 ? '#fff' : stripe, borderBottom: `1px solid ${border}` }}>
-                    <Td align="center" style={{ color: gold, fontWeight: 700 }}>{idx + 1}</Td>
-                    <Td align="left" style={{ fontWeight: 500 }}>{item.description}</Td>
+                    <Td align="center" style={{ color: gold, fontWeight: 800 }}>{idx + 1}</Td>
+                    <Td align="left" style={{ fontWeight: 600 }}>{item.description}</Td>
                     <Td align="center" style={{ fontFamily: 'monospace', fontSize: 11 }}>{item.hsnSac || ''}</Td>
                     <Td align="right">{item.quantity} NOS.</Td>
                     <Td align="right">{item.rate.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</Td>
@@ -319,10 +316,9 @@ ${el.outerHTML}
                     <Td align="right" style={{ fontWeight: 700 }}>{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</Td>
                   </tr>
                 ))}
-                {/* Total */}
                 <tr style={{ background: green, color: '#fff' }}>
-                  <td colSpan={6} style={{ padding: '9px 12px', textAlign: 'right', fontWeight: 700, fontSize: 13 }}>TOTAL</td>
-                  <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: 800, fontSize: 14, color: '#ffd700' }}>
+                  <td colSpan={6} style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, fontSize: 12, letterSpacing: 1 }}>TOTAL</td>
+                  <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 900, fontSize: 15, color: '#ffd700', letterSpacing: 0.5 }}>
                     ₹{invoice.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </td>
                 </tr>
@@ -330,74 +326,97 @@ ${el.outerHTML}
             </table>
 
             {/* ── AMOUNT IN WORDS ───────────────────────────────────── */}
-            <div style={{ padding: '11px 24px', borderBottom: `1.5px solid ${border}`, background: stripe, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div style={{ padding: '10px 22px', borderBottom: `1.5px solid ${border}`, background: stripe, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: labelC, marginBottom: 3 }}>Amount Chargeable (in words)</div>
-                <div style={{ fontWeight: 700, fontSize: 13, color: '#222' }}>{numberToIndianWords(invoice.totalAmount)}</div>
+                <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.2, color: labelC, marginBottom: 3 }}>Amount Chargeable (in words)</div>
+                <div style={{ fontWeight: 700, fontSize: 13, color: '#1a1a1a' }}>{numberToIndianWords(invoice.totalAmount)}</div>
               </div>
-              <div style={{ fontSize: 10, color: '#888', fontStyle: 'italic', marginTop: 3 }}>E. &amp; O.E</div>
+              <div style={{ fontSize: 10, color: '#aaa', fontStyle: 'italic' }}>E. &amp; O.E</div>
             </div>
 
             {/* Tax note */}
-            <div style={{ padding: '7px 24px', borderBottom: `1.5px solid ${border}`, fontSize: 11 }}>
-              <span style={{ fontWeight: 700, color: labelC }}>Tax Amount (in words):</span>{' '}
+            <div style={{ padding: '6px 22px', borderBottom: `1.5px solid ${border}`, fontSize: 11, background: '#fff' }}>
+              <span style={{ fontWeight: 700, color: labelC }}>Tax Amount (in words): </span>
               <span style={{ color: '#555' }}>NIL</span>
             </div>
 
             {/* ── BANK DETAILS ──────────────────────────────────────── */}
-            <div style={{ padding: '10px 24px', borderBottom: `1.5px solid ${border}`, background: stripe }}>
-              <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.5, color: labelC, marginBottom: 6 }}>
-                Bank Details
+            <div style={{ borderBottom: `1.5px solid ${border}`, background: '#f0f7f3' }}>
+              {/* Header bar */}
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: 10,
+                padding: '8px 22px',
+                background: green,
+                color: '#fff',
+              }}>
+                {/* Bank icon */}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="10" width="18" height="11" rx="1"/><path d="M7 10V7"/><path d="M12 10V7"/><path d="M17 10V7"/>
+                  <path d="M3 10l9-7 9 7"/>
+                </svg>
+                <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase' }}>
+                  Bank Details — Payment Information
+                </span>
               </div>
-              <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap', fontSize: 12 }}>
-                <div>
-                  <span style={{ fontWeight: 600, color: '#555' }}>Bank Name: </span>
-                  <span style={{ color: '#111' }}>ICICI Bank</span>
+
+              {/* Details grid */}
+              <div style={{ padding: '12px 22px 14px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px 24px' }}>
+                {/* A/C No. — spans full width, most prominent */}
+                <div style={{
+                  gridColumn: '1 / -1',
+                  background: '#fff',
+                  border: `1.5px solid ${border}`,
+                  borderLeft: `4px solid ${green}`,
+                  borderRadius: 4,
+                  padding: '8px 14px',
+                  display: 'flex', alignItems: 'center', gap: 24,
+                }}>
+                  <div>
+                    <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.5, color: '#888', marginBottom: 2 }}>Account Number</div>
+                    <div style={{ fontSize: 20, fontWeight: 900, color: green, letterSpacing: 3, fontFamily: "'Courier New', monospace" }}>
+                      3331 0500 6445
+                    </div>
+                  </div>
+                  <div style={{ borderLeft: `1px solid ${border}`, paddingLeft: 24 }}>
+                    <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.5, color: '#888', marginBottom: 2 }}>IFS Code</div>
+                    <div style={{ fontSize: 17, fontWeight: 800, color: '#b8860b', letterSpacing: 2, fontFamily: "'Courier New', monospace" }}>
+                      ICIC0003531
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <span style={{ fontWeight: 600, color: '#555' }}>Branch: </span>
-                  <span style={{ color: '#111' }}>Berhampore – Tagore Road Branch</span>
-                </div>
-                <div>
-                  <span style={{ fontWeight: 600, color: '#555' }}>A/C No.: </span>
-                  <span style={{ color: '#111', fontWeight: 700 }}>333105006445</span>
-                </div>
-                <div>
-                  <span style={{ fontWeight: 600, color: '#555' }}>IFS Code: </span>
-                  <span style={{ color: '#111', fontWeight: 700 }}>ICIC0003531</span>
-                </div>
-                <div>
-                  <span style={{ fontWeight: 600, color: '#555' }}>Account Type: </span>
-                  <span style={{ color: '#111' }}>Current Account</span>
-                </div>
+
+                {/* Row 2: three detail cells */}
+                <BankCell label="Bank Name" value="ICICI Bank" green={green} />
+                <BankCell label="Branch" value="Berhampore – Tagore Road Branch" green={green} />
+                <BankCell label="Account Type" value="Current Account" green={green} />
               </div>
             </div>
 
             {/* ── DECLARATION + SIGNATURE ───────────────────────────── */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-              <div style={{ padding: '14px 24px', borderRight: `1px solid ${border}` }}>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: labelC, marginBottom: 6 }}>Declaration</div>
-                <p style={{ fontSize: 11, color: '#555', lineHeight: 1.65, margin: 0 }}>
+              <div style={{ padding: '14px 22px', borderRight: `1px solid ${border}` }}>
+                <div style={{ fontSize: 9.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1.5, color: green, marginBottom: 7, borderBottom: `1px solid ${border}`, paddingBottom: 5 }}>Declaration</div>
+                <p style={{ fontSize: 11, color: '#666', lineHeight: 1.75, margin: 0 }}>
                   We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.
                 </p>
               </div>
-              <div style={{ padding: '14px 24px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: green }}>for NAYE HAVELI</div>
-                <img
-                  src={signatureImg}
-                  alt="Signature"
-                  style={{ height: 56, objectFit: 'contain', maxWidth: 160, margin: '8px 0' }}
-                />
-                <div style={{ borderTop: `1.5px solid ${green}`, paddingTop: 6, textAlign: 'right', width: '100%' }}>
-                  <div style={{ fontWeight: 700, fontSize: 12, color: '#111' }}>Authorised Signatory</div>
-                  <div style={{ fontSize: 11, color: '#666', marginTop: 2 }}>Arindam Mondal</div>
+              <div style={{ padding: '14px 22px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: green, letterSpacing: 1 }}>for NAYE HAVELI</div>
+                <img src={signatureImg} alt="Signature" style={{ height: 58, objectFit: 'contain', maxWidth: 160, margin: '8px 0 4px' }} />
+                <div style={{ borderTop: `2px solid ${green}`, paddingTop: 6, textAlign: 'right', width: '100%' }}>
+                  <div style={{ fontWeight: 800, fontSize: 12, color: '#111', letterSpacing: 0.5 }}>Authorised Signatory</div>
+                  <div style={{ fontSize: 11, color: '#888', marginTop: 2 }}>Arindam Mondal</div>
                 </div>
               </div>
             </div>
 
-            {/* Bottom rule + footer */}
-            <div style={{ height: 3, background: green }} />
-            <div style={{ textAlign: 'center', padding: '6px 0', fontSize: 10, color: '#999', letterSpacing: 1, background: stripe }}>
+            {/* Bottom accent + footer */}
+            <div style={{ display: 'flex', height: 4 }}>
+              <div style={{ flex: 1, background: gold }} />
+              <div style={{ flex: 3, background: green }} />
+              <div style={{ flex: 1, background: gold }} />
+            </div>
+            <div style={{ textAlign: 'center', padding: '5px 0', fontSize: 9.5, color: '#aaa', letterSpacing: 1.5, background: stripe, textTransform: 'uppercase' }}>
               This is a Computer Generated Invoice
             </div>
           </div>
@@ -479,5 +498,19 @@ function Td({ children, align = 'left', style = {} }: { children: React.ReactNod
     <td style={{ padding: '8px 10px', textAlign: align, borderRight: '1px solid #e0d4c0', ...style }}>
       {children}
     </td>
+  );
+}
+
+function BankCell({ label, value, green }: { label: string; value: string; green: string }) {
+  return (
+    <div style={{
+      background: '#fff',
+      border: '1px solid #ddd',
+      borderRadius: 4,
+      padding: '7px 12px',
+    }}>
+      <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.2, color: '#999', marginBottom: 3 }}>{label}</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: green }}>{value}</div>
+    </div>
   );
 }
