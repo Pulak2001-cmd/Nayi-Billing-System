@@ -64,6 +64,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Invoice number already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /invoices/import-order:
     post:
@@ -91,6 +97,37 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "422":
           description: The PDF could not be converted into invoice data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many PDF imports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /invoices/import-orders:
+    post:
+      operationId: importOrdersFromPdfs
+      tags: [invoices]
+      summary: Extract invoice data from multiple order PDFs
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/OrderPdfImportBatchInput"
+      responses:
+        "200":
+          description: Per-file extracted order data for review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPdfImportBatchResponse"
+        "400":
+          description: Invalid or unreadable PDF upload
           content:
             application/json:
               schema:
@@ -277,6 +314,20 @@ components:
       required:
         - file
 
+    OrderPdfImportBatchInput:
+      type: object
+      properties:
+        files:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            type: string
+            format: binary
+          description: Up to five order-copy PDFs, each up to 10 MB
+      required:
+        - files
+
     OrderPdfImportItem:
       type: object
       properties:
@@ -350,6 +401,32 @@ components:
         - modeOfPayment
         - items
         - warnings
+
+    OrderPdfImportBatchResult:
+      type: object
+      properties:
+        fileName:
+          type: string
+        data:
+          anyOf:
+            - $ref: "#/components/schemas/OrderPdfImportResponse"
+            - type: "null"
+        error:
+          type: ["string", "null"]
+      required:
+        - fileName
+        - data
+        - error
+
+    OrderPdfImportBatchResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderPdfImportBatchResult"
+      required:
+        - results
 
     Invoice:
       type: object

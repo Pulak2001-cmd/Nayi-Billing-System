@@ -39,6 +39,15 @@ export interface OrderPdfImportInput {
   file: Blob;
 }
 
+export interface OrderPdfImportBatchInput {
+  /**
+     * Up to five order-copy PDFs, each up to 10 MB
+     * @minItems 1
+     * @maxItems 5
+     */
+  files: Blob[];
+}
+
 export interface OrderPdfImportItem {
   description: string;
   /** @nullable */
@@ -80,6 +89,17 @@ export interface OrderPdfImportResponse {
   modeOfPayment: string | null;
   items: OrderPdfImportItem[];
   warnings: string[];
+}
+
+export interface OrderPdfImportBatchResult {
+  fileName: string;
+  data: OrderPdfImportResponse | null;
+  /** @nullable */
+  error: string | null;
+}
+
+export interface OrderPdfImportBatchResponse {
+  results: OrderPdfImportBatchResult[];
 }
 
 export interface Invoice {

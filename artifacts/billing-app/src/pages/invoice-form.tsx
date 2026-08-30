@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  getGetNextInvoiceNumberQueryKey,
   useCreateInvoice,
   useGetNextInvoiceNumber,
-  useImportOrderFromPdf,
+  useImportOrdersFromPdfs,
+  getNextInvoiceNumber,
   getListInvoicesQueryKey,
   getGetInvoiceStatsQueryKey,
 } from '@workspace/api-client-react';
@@ -27,10 +29,14 @@ import {
   Loader2,
   CircleCheck,
   TriangleAlert,
+  RefreshCw,
+  SkipForward,
+  FileText,
 } from 'lucide-react';
 import { Link } from 'wouter';
 
 const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
+const MAX_BATCH_ORDER_PDFS = 5;
 
 interface InvoiceFormItem {
   id: string;
@@ -39,6 +45,17 @@ interface InvoiceFormItem {
   quantity: number | '';
   unit: string;
   rate: number | '';
+}
+
+type OrderDraftStatus = 'pending' | 'reviewing' | 'completed' | 'failed' | 'skipped';
+
+interface OrderDraft {
+  id: string;
+  file: File;
+  fileName: string;
+  data: OrderPdfImportResponse | null;
+  error: string | null;
+  status: OrderDraftStatus;
 }
 
 // Format today's date as "1ST JULY 2026" style
@@ -60,9 +77,11 @@ export default function InvoiceForm() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const createInvoice = useCreateInvoice();
-  const importOrder = useImportOrderFromPdf();
+  const importOrders = useImportOrdersFromPdfs();
   const { data: nextNumberData } = useGetNextInvoiceNumber();
-  const [orderPdf, setOrderPdf] = useState<File | null>(null);
+  const [orderPdfs, setOrderPdfs] = useState<File[]>([]);
+  const [orderDrafts, setOrderDrafts] = useState<OrderDraft[]>([]);
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
   const [importedFileName, setImportedFileName] = useState('');
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
@@ -131,60 +150,100 @@ export default function InvoiceForm() {
     setImportWarnings(data.warnings);
   };
 
-  const handleOrderPdfChange = (file: File | null) => {
+  const handleOrderPdfsChange = (files: File[]) => {
     setImportedFileName('');
     setImportWarnings([]);
+    setOrderDrafts([]);
+    setActiveDraftId(null);
 
-    if (!file) {
-      setOrderPdf(null);
+    if (files.length === 0) {
+      setOrderPdfs([]);
       return;
     }
 
-    if (
-      file.type !== 'application/pdf' ||
-      !file.name.toLowerCase().endsWith('.pdf')
-    ) {
-      setOrderPdf(null);
+    if (files.length > MAX_BATCH_ORDER_PDFS) {
+      setOrderPdfs([]);
+      toast({
+        title: 'Too many PDFs',
+        description: `Please select up to ${MAX_BATCH_ORDER_PDFS} PDFs at a time.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const invalidFile = files.find(
+      (file) =>
+        file.type !== 'application/pdf' ||
+        !file.name.toLowerCase().endsWith('.pdf'),
+    );
+    if (invalidFile) {
+      setOrderPdfs([]);
       toast({
         title: 'Invalid file',
-        description: 'Please select a PDF order copy.',
+        description: `${invalidFile.name} is not a PDF.`,
         variant: 'destructive',
       });
       return;
     }
 
-    if (file.size > MAX_ORDER_PDF_SIZE) {
-      setOrderPdf(null);
+    const oversizedFile = files.find((file) => file.size > MAX_ORDER_PDF_SIZE);
+    if (oversizedFile) {
+      setOrderPdfs([]);
       toast({
         title: 'PDF is too large',
-        description: 'Please select a PDF smaller than 10 MB.',
+        description: `${oversizedFile.name} is larger than 10 MB.`,
         variant: 'destructive',
       });
       return;
     }
 
-    setOrderPdf(file);
+    setOrderPdfs(files);
   };
 
-  const handleImportOrder = () => {
-    if (!orderPdf) {
+  const handleImportOrders = () => {
+    if (orderPdfs.length === 0) {
       toast({
-        title: 'Select an order PDF',
-        description: 'Choose a PDF file before starting the AI import.',
+        title: 'Select order PDFs',
+        description: 'Choose one or more PDF files before starting the AI import.',
         variant: 'destructive',
       });
       return;
     }
 
-    const fileName = orderPdf.name;
-    importOrder.mutate(
-      { data: { file: orderPdf } },
+    importOrders.mutate(
+      { data: { files: orderPdfs } },
       {
-        onSuccess: (data) => {
-          applyImportedOrder(data, fileName);
+        onSuccess: (response) => {
+          const batchId = Date.now();
+          const drafts: OrderDraft[] = response.results.map((result, index) => ({
+            id: `order-draft-${batchId}-${index}`,
+            file: orderPdfs[index],
+            fileName: result.fileName,
+            data: result.data,
+            error: result.error,
+            status: result.data ? 'pending' : 'failed',
+          }));
+          const firstSuccessfulDraft = drafts.find((draft) => draft.data);
+
+          if (firstSuccessfulDraft?.data) {
+            firstSuccessfulDraft.status = 'reviewing';
+            setActiveDraftId(firstSuccessfulDraft.id);
+            applyImportedOrder(
+              firstSuccessfulDraft.data,
+              firstSuccessfulDraft.fileName,
+            );
+          } else {
+            setImportedFileName('');
+            setImportWarnings([]);
+          }
+
+          setOrderDrafts(drafts);
           toast({
-            title: 'Order imported',
-            description: 'Review the extracted details before creating the invoice.',
+            title: firstSuccessfulDraft ? 'Orders imported' : 'No PDFs could be imported',
+            description: firstSuccessfulDraft
+              ? 'Review and finalize each invoice draft one by one.'
+              : 'Retry the failed PDFs or choose clearer copies.',
+            variant: firstSuccessfulDraft ? 'default' : 'destructive',
           });
         },
         onError: (error) => {
@@ -204,6 +263,104 @@ export default function InvoiceForm() {
       },
     );
   };
+
+  const handleRetryDraft = (draft: OrderDraft) => {
+    importOrders.mutate(
+      { data: { files: [draft.file] } },
+      {
+        onSuccess: (response) => {
+          const result = response.results[0];
+          if (!result?.data) {
+            setOrderDrafts((current) =>
+              current.map((item) =>
+                item.id === draft.id
+                  ? {
+                      ...item,
+                      status: 'failed',
+                      error: result?.error || 'The PDF could not be extracted.',
+                    }
+                  : item,
+              ),
+            );
+            return;
+          }
+
+          const shouldReviewNow = activeDraftId === null;
+          setOrderDrafts((current) =>
+            current.map((item) =>
+              item.id === draft.id
+                ? {
+                    ...item,
+                    data: result.data,
+                    error: null,
+                    status: shouldReviewNow ? 'reviewing' : 'pending',
+                  }
+                : item,
+            ),
+          );
+
+          if (shouldReviewNow) {
+            setActiveDraftId(draft.id);
+            applyImportedOrder(result.data, draft.fileName);
+          }
+
+          toast({
+            title: 'PDF imported',
+            description: shouldReviewNow
+              ? 'Review this invoice draft before finalizing it.'
+              : 'The recovered draft was added back to the review queue.',
+          });
+        },
+        onError: (error) => {
+          toast({
+            title: 'Retry failed',
+            description: error.message || 'The PDF could not be analyzed.',
+            variant: 'destructive',
+          });
+        },
+      },
+    );
+  };
+
+  const handleSkipDraft = (draftId: string) => {
+    setOrderDrafts((current) =>
+      current.map((draft) =>
+        draft.id === draftId ? { ...draft, status: 'skipped' } : draft,
+      ),
+    );
+
+    const unresolvedDraftRemains = orderDrafts.some(
+      (draft) =>
+        draft.id !== draftId &&
+        (draft.status === 'pending' ||
+          draft.status === 'reviewing' ||
+          draft.status === 'failed'),
+    );
+    if (!unresolvedDraftRemains && activeDraftId === null) {
+      toast({
+        title: 'Batch complete',
+        description: 'All available invoice drafts have been finalized or skipped.',
+      });
+      setLocation('/invoices');
+    }
+  };
+
+  const activeDraft = orderDrafts.find((draft) => draft.id === activeDraftId);
+  const completedDraftCount = orderDrafts.filter(
+    (draft) => draft.status === 'completed',
+  ).length;
+  const reviewableDraftCount = orderDrafts.filter(
+    (draft) =>
+      draft.status === 'pending' ||
+      draft.status === 'reviewing' ||
+      draft.status === 'completed',
+  ).length;
+  const hasOpenDrafts = orderDrafts.some(
+    (draft) =>
+      draft.status === 'pending' ||
+      draft.status === 'reviewing' ||
+      draft.status === 'failed',
+  );
 
   const totalAmount = items.reduce(
     (sum, item) => sum + Number(item.quantity) * Number(item.rate),
@@ -273,13 +430,89 @@ export default function InvoiceForm() {
         },
       },
       {
-        onSuccess: (invoice) => {
-          toast({ title: 'Success', description: 'Invoice created successfully' });
+        onSuccess: async (invoice) => {
           queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetInvoiceStatsQueryKey() });
+          queryClient.invalidateQueries({
+            queryKey: getGetNextInvoiceNumberQueryKey(),
+          });
+
+          if (activeDraft) {
+            const nextDraft = orderDrafts.find(
+              (draft) =>
+                draft.id !== activeDraft.id && draft.status === 'pending',
+            );
+            const failedDraftsRemain = orderDrafts.some(
+              (draft) => draft.status === 'failed',
+            );
+
+            setOrderDrafts((current) =>
+              current.map((draft) => {
+                if (draft.id === activeDraft.id) {
+                  return { ...draft, status: 'completed' };
+                }
+                if (draft.id === nextDraft?.id) {
+                  return { ...draft, status: 'reviewing' };
+                }
+                return draft;
+              }),
+            );
+
+            if (nextDraft?.data) {
+              const nextNumber = await queryClient.fetchQuery({
+                queryKey: getGetNextInvoiceNumberQueryKey(),
+                queryFn: () => getNextInvoiceNumber(),
+              });
+              setInvoiceNumber(nextNumber.invoiceNumber);
+              setActiveDraftId(nextDraft.id);
+              applyImportedOrder(nextDraft.data, nextDraft.fileName);
+              toast({
+                title: 'Invoice finalized',
+                description: `Now reviewing ${nextDraft.fileName}.`,
+              });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+
+            if (failedDraftsRemain) {
+              const nextNumber = await queryClient.fetchQuery({
+                queryKey: getGetNextInvoiceNumberQueryKey(),
+                queryFn: () => getNextInvoiceNumber(),
+              });
+              setInvoiceNumber(nextNumber.invoiceNumber);
+              setActiveDraftId(null);
+              setImportedFileName('');
+              setImportWarnings([]);
+              toast({
+                title: 'Invoice finalized',
+                description: 'Retry or skip the remaining failed PDFs.',
+              });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+          }
+
+          toast({ title: 'Success', description: 'Invoice created successfully' });
           setLocation(`/invoices/${invoice.id}`);
         },
-        onError: (error) => {
+        onError: async (error) => {
+          if (error.status === 409) {
+            queryClient.invalidateQueries({
+              queryKey: getGetNextInvoiceNumberQueryKey(),
+            });
+            const nextNumber = await queryClient.fetchQuery({
+              queryKey: getGetNextInvoiceNumberQueryKey(),
+              queryFn: () => getNextInvoiceNumber(),
+            });
+            setInvoiceNumber(nextNumber.invoiceNumber);
+            toast({
+              title: 'Invoice number refreshed',
+              description:
+                'That invoice number was already used. Review the new number and finalize again.',
+              variant: 'destructive',
+            });
+            return;
+          }
           toast({
             title: 'Error',
             description: error.message || 'Failed to create invoice',
@@ -312,60 +545,176 @@ export default function InvoiceForm() {
             <CardHeader className="pb-4">
               <CardTitle className="text-xl font-serif flex items-center gap-2">
                 <FileUp className="w-5 h-5 text-primary" />
-                Import Order Copy with AI
+                Import Order Copies with AI
               </CardTitle>
               <p className="text-sm text-muted-foreground">
-                Upload a purchase order or order-copy PDF. AI will fill this form,
-                but you will review and create the invoice yourself.
+                Upload up to five order-copy PDFs together. Each PDF becomes a
+                separate invoice draft for you to review and finalize.
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-col md:flex-row md:items-end gap-3">
                 <div className="flex-1 space-y-2">
-                  <Label htmlFor="orderPdf">Order PDF</Label>
+                  <Label htmlFor="orderPdfs">Order PDFs</Label>
                   <Input
-                    id="orderPdf"
+                    id="orderPdfs"
                     type="file"
                     accept="application/pdf,.pdf"
-                    disabled={importOrder.isPending}
+                    multiple
+                    disabled={importOrders.isPending || hasOpenDrafts}
                     onChange={(event) =>
-                      handleOrderPdfChange(event.target.files?.[0] ?? null)
+                      handleOrderPdfsChange(
+                        event.target.files
+                          ? Array.from(event.target.files)
+                          : [],
+                      )
                     }
-                    data-testid="input-order-pdf"
+                    data-testid="input-order-pdfs"
                   />
                   <p className="text-xs text-muted-foreground">
-                    PDF only, maximum 10 MB. Consignee, invoice number, and invoice
-                    date stay as configured in this app.
+                    Up to 5 PDFs, maximum 10 MB each. Consignee, invoice number,
+                    and invoice date stay controlled by this app.
                   </p>
                 </div>
                 <Button
                   type="button"
-                  onClick={handleImportOrder}
-                  disabled={!orderPdf || importOrder.isPending}
-                  data-testid="button-import-order"
+                  onClick={handleImportOrders}
+                  disabled={
+                    orderPdfs.length === 0 ||
+                    importOrders.isPending ||
+                    orderDrafts.length > 0
+                  }
+                  data-testid="button-import-orders"
                 >
-                  {importOrder.isPending ? (
+                  {importOrders.isPending ? (
                     <>
                       <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Reading PDF...
+                      Reading PDFs...
                     </>
                   ) : (
                     <>
                       <FileUp className="w-4 h-4 mr-2" />
-                      Extract Order Details
+                      Extract {orderPdfs.length || ''} Order
+                      {orderPdfs.length === 1 ? '' : 's'}
                     </>
                   )}
                 </Button>
               </div>
 
+              {orderPdfs.length > 0 && orderDrafts.length === 0 && (
+                <div className="rounded-lg border border-border bg-background/70 p-3">
+                  <p className="text-sm font-medium mb-2">
+                    Selected {orderPdfs.length} PDF{orderPdfs.length === 1 ? '' : 's'}
+                  </p>
+                  <ul className="space-y-1.5">
+                    {orderPdfs.map((file, index) => (
+                      <li
+                        key={`${file.name}-${file.lastModified}-${index}`}
+                        className="flex items-center gap-2 text-sm text-muted-foreground"
+                      >
+                        <FileText className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{file.name}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {orderDrafts.length > 0 && (
+                <div
+                  className="rounded-lg border border-border bg-background/80 p-3 space-y-3"
+                  data-testid="order-review-queue"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold">Invoice review queue</p>
+                    <p className="text-xs text-muted-foreground">
+                      {completedDraftCount} finalized · {reviewableDraftCount - completedDraftCount} awaiting review
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    {orderDrafts.map((draft, index) => {
+                      const statusLabel =
+                        draft.status === 'reviewing'
+                          ? 'Reviewing now'
+                          : draft.status === 'completed'
+                            ? 'Finalized'
+                            : draft.status === 'failed'
+                              ? 'Import failed'
+                              : draft.status === 'skipped'
+                                ? 'Skipped'
+                                : 'Waiting';
+                      const statusClass =
+                        draft.status === 'completed'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : draft.status === 'reviewing'
+                            ? 'bg-primary/10 text-primary'
+                            : draft.status === 'failed'
+                              ? 'bg-destructive/10 text-destructive'
+                              : 'bg-muted text-muted-foreground';
+
+                      return (
+                        <div
+                          key={draft.id}
+                          className="rounded-md border border-border bg-card p-3"
+                          data-testid={`order-draft-${index}`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex items-start gap-2">
+                              <FileText className="w-4 h-4 mt-0.5 shrink-0 text-muted-foreground" />
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium truncate">{draft.fileName}</p>
+                                {draft.error && draft.status === 'failed' && (
+                                  <p className="text-xs text-destructive mt-1">{draft.error}</p>
+                                )}
+                              </div>
+                            </div>
+                            <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${statusClass}`}>
+                              {statusLabel}
+                            </span>
+                          </div>
+                          {draft.status === 'failed' && (
+                            <div className="flex gap-2 mt-3">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleRetryDraft(draft)}
+                                disabled={importOrders.isPending}
+                                data-testid={`button-retry-draft-${index}`}
+                              >
+                                <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                                Retry
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleSkipDraft(draft.id)}
+                                disabled={importOrders.isPending}
+                                data-testid={`button-skip-draft-${index}`}
+                              >
+                                <SkipForward className="w-3.5 h-3.5 mr-1.5" />
+                                Skip
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {importedFileName && (
                 <Alert className="border-emerald-600/30 bg-emerald-50 text-emerald-950">
                   <CircleCheck className="h-4 w-4 text-emerald-700" />
-                  <AlertTitle>Order details added to the form</AlertTitle>
+                  <AlertTitle>
+                    Reviewing invoice {Math.min(completedDraftCount + 1, reviewableDraftCount)} of {reviewableDraftCount}
+                  </AlertTitle>
                   <AlertDescription>
                     <p>
                       Imported from <strong>{importedFileName}</strong>. Please
-                      check every field and line item before creating the invoice.
+                      check every field and line item before finalizing this invoice.
                     </p>
                   </AlertDescription>
                 </Alert>
@@ -632,8 +981,21 @@ export default function InvoiceForm() {
             <Link href="/invoices">
               <Button type="button" variant="outline" data-testid="button-cancel">Cancel</Button>
             </Link>
-            <Button type="submit" disabled={createInvoice.isPending} data-testid="button-submit">
-              {createInvoice.isPending ? 'Creating...' : 'Create Invoice'}
+            <Button
+              type="submit"
+              disabled={
+                createInvoice.isPending ||
+                (orderDrafts.length > 0 && !activeDraft)
+              }
+              data-testid="button-submit"
+            >
+              {createInvoice.isPending
+                ? activeDraft
+                  ? 'Finalizing...'
+                  : 'Creating...'
+                : activeDraft
+                  ? `Finalize Invoice ${completedDraftCount + 1} of ${reviewableDraftCount}`
+                  : 'Create Invoice'}
             </Button>
           </div>
         </form>

@@ -148,6 +148,48 @@ export const ImportOrderFromPdfResponse = zod.object({
 
 
 /**
+ * @summary Extract invoice data from multiple order PDFs
+ */
+export const importOrdersFromPdfsBodyFilesMax = 5;
+
+
+
+export const ImportOrdersFromPdfsBody = zod.object({
+  "files": zod.array(zod.instanceof(File)).min(1).max(importOrdersFromPdfsBodyFilesMax).describe('Up to five order-copy PDFs, each up to 10 MB')
+})
+
+export const ImportOrdersFromPdfsResponse = zod.object({
+  "results": zod.array(zod.object({
+  "fileName": zod.string(),
+  "data": zod.union([zod.object({
+  "consigneeName": zod.string().nullable(),
+  "consigneeAddress": zod.string().nullable(),
+  "consigneeState": zod.string().nullable(),
+  "consigneePin": zod.string().nullable(),
+  "buyerName": zod.string().nullable(),
+  "buyerAddress": zod.string().nullable(),
+  "buyerState": zod.string().nullable(),
+  "buyerPin": zod.string().nullable(),
+  "buyerOrderNo": zod.string().nullable(),
+  "buyerOrderDate": zod.string().nullable(),
+  "purpose": zod.string().nullable(),
+  "termsOfDelivery": zod.string().nullable(),
+  "modeOfPayment": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "description": zod.string(),
+  "hsnSac": zod.string().nullable(),
+  "quantity": zod.number().nullable(),
+  "unit": zod.string().nullable(),
+  "rate": zod.number().nullable()
+})),
+  "warnings": zod.array(zod.string())
+}),zod.null()]),
+  "error": zod.string().nullable()
+}))
+})
+
+
+/**
  * @summary Get the next auto-incremented invoice number
  */
 export const GetNextInvoiceNumberResponse = zod.object({

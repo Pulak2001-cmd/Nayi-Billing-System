@@ -1,29 +1,35 @@
-import { pgTable, text, serial, numeric, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, numeric, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
-export const invoicesTable = pgTable("invoices", {
-  id: serial("id").primaryKey(),
-  invoiceNumber: text("invoice_number").notNull(),
-  dated: text("dated").notNull(),
-  consigneeName: text("consignee_name"),
-  consigneeAddress: text("consignee_address"),
-  consigneeState: text("consignee_state"),
-  consigneePin: text("consignee_pin"),
-  buyerName: text("buyer_name"),
-  buyerAddress: text("buyer_address"),
-  buyerState: text("buyer_state"),
-  buyerPin: text("buyer_pin"),
-  buyerOrderNo: text("buyer_order_no"),
-  buyerOrderDate: text("buyer_order_date"),
-  purpose: text("purpose"),
-  termsOfDelivery: text("terms_of_delivery"),
-  modeOfPayment: text("mode_of_payment"),
-  totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull().default("0"),
-  amountInWords: text("amount_in_words").notNull().default(""),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const invoicesTable = pgTable(
+  "invoices",
+  {
+    id: serial("id").primaryKey(),
+    invoiceNumber: text("invoice_number").notNull(),
+    dated: text("dated").notNull(),
+    consigneeName: text("consignee_name"),
+    consigneeAddress: text("consignee_address"),
+    consigneeState: text("consignee_state"),
+    consigneePin: text("consignee_pin"),
+    buyerName: text("buyer_name"),
+    buyerAddress: text("buyer_address"),
+    buyerState: text("buyer_state"),
+    buyerPin: text("buyer_pin"),
+    buyerOrderNo: text("buyer_order_no"),
+    buyerOrderDate: text("buyer_order_date"),
+    purpose: text("purpose"),
+    termsOfDelivery: text("terms_of_delivery"),
+    modeOfPayment: text("mode_of_payment"),
+    totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull().default("0"),
+    amountInWords: text("amount_in_words").notNull().default(""),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("invoices_invoice_number_unique").on(table.invoiceNumber),
+  ],
+);
 
 export const invoiceItemsTable = pgTable("invoice_items", {
   id: serial("id").primaryKey(),

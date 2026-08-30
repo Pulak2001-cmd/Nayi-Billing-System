@@ -14,8 +14,9 @@ import {
 
 const router: IRouter = Router();
 const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
+const MAX_BATCH_ORDER_PDFS = 5;
 const ORDER_IMPORT_WINDOW_MS = 10 * 60 * 1000;
-const ORDER_IMPORT_LIMIT = 5;
+const ORDER_IMPORT_LIMIT = 10;
 const ORDER_IMPORT_MAX_CONCURRENCY = 2;
 const orderImportAttempts = new Map<string, number[]>();
 let activeOrderImports = 0;
@@ -26,6 +27,15 @@ const orderPdfUpload = multer({
     files: 1,
     fields: 1,
     parts: 2,
+  },
+});
+const orderPdfsUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: MAX_ORDER_PDF_SIZE,
+    files: MAX_BATCH_ORDER_PDFS,
+    fields: 1,
+    parts: MAX_BATCH_ORDER_PDFS + 1,
   },
 });
 
@@ -87,18 +97,21 @@ function nullableText(value: string | null): string | null {
   return trimmed ? trimmed : null;
 }
 
-function consumeOrderImportAttempt(clientKey: string): boolean {
+function consumeOrderImportAttempts(
+  clientKey: string,
+  count: number,
+): boolean {
   const now = Date.now();
   const recentAttempts = (orderImportAttempts.get(clientKey) ?? []).filter(
     (timestamp) => now - timestamp < ORDER_IMPORT_WINDOW_MS,
   );
 
-  if (recentAttempts.length >= ORDER_IMPORT_LIMIT) {
+  if (recentAttempts.length + count > ORDER_IMPORT_LIMIT) {
     orderImportAttempts.set(clientKey, recentAttempts);
     return false;
   }
 
-  recentAttempts.push(now);
+  recentAttempts.push(...Array.from({ length: count }, () => now));
   orderImportAttempts.set(clientKey, recentAttempts);
 
   if (orderImportAttempts.size > 1_000) {
@@ -114,6 +127,10 @@ function consumeOrderImportAttempt(clientKey: string): boolean {
   }
 
   return true;
+}
+
+function consumeOrderImportAttempt(clientKey: string): boolean {
+  return consumeOrderImportAttempts(clientKey, 1);
 }
 
 function normalizeOrderExtraction(
@@ -171,6 +188,126 @@ function normalizeOrderExtraction(
   };
 }
 
+class OrderPdfExtractionError extends Error {
+  constructor(
+    message: string,
+    readonly statusCode: 422 | 502 = 422,
+  ) {
+    super(message);
+  }
+}
+
+class DuplicateInvoiceNumberError extends Error {}
+
+async function extractOrderFromPdf(file: {
+  originalname: string;
+  buffer: Buffer;
+}): Promise<ReturnType<typeof normalizeOrderExtraction>> {
+  let response;
+  try {
+    response = await openai.responses.create({
+      model: "gpt-5-mini",
+      input: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "input_file",
+              filename: file.originalname,
+              file_data: `data:application/pdf;base64,${file.buffer.toString("base64")}`,
+            },
+            {
+              type: "input_text",
+              text: [
+                "Extract invoice-ready data from this purchase order or order copy for Naye Haveli.",
+                "Use only information explicitly present in the document. Never guess names, addresses, codes, quantities, rates, or dates.",
+                "Return null for missing scalar fields and add a concise warning for each important missing or ambiguous value.",
+                "Keep dates in the wording used by the source document when possible.",
+                "For consignee, use the delivery/ship-to party. For buyer, use the bill-to/customer/ordering party.",
+                "For purpose, capture the event, service, supply description, or stated reason for the order.",
+                "For every ordered line, extract description, HSN/SAC, quantity, unit, and rate. Do not calculate or invent a rate from a total unless the unit rate is explicit.",
+                "Do not include taxes, subtotals, freight, or grand totals as line items.",
+                "If a field is unreadable or uncertain, return null and mention it in warnings.",
+              ].join("\n"),
+            },
+          ],
+        },
+      ],
+      text: {
+        format: {
+          type: "json_schema",
+          name: "order_pdf_invoice_extraction",
+          strict: true,
+          schema: orderExtractionSchema,
+        },
+      },
+    });
+  } catch {
+    throw new OrderPdfExtractionError(
+      "The PDF could not be analyzed right now. Please try again.",
+      502,
+    );
+  }
+
+  if (!response.output_text?.trim()) {
+    throw new OrderPdfExtractionError(
+      "No readable order data was found in this PDF. Please try a clearer copy or enter the invoice manually.",
+    );
+  }
+
+  let modelOutput: unknown;
+  try {
+    modelOutput = JSON.parse(response.output_text);
+  } catch {
+    throw new OrderPdfExtractionError(
+      "The order could not be converted into invoice fields. Please try again.",
+    );
+  }
+
+  const parsed = ImportOrderFromPdfResponse.safeParse(modelOutput);
+  if (!parsed.success) {
+    throw new OrderPdfExtractionError(
+      "The extracted order data was incomplete. Please try again or enter it manually.",
+    );
+  }
+
+  try {
+    return normalizeOrderExtraction(parsed.data);
+  } catch {
+    throw new OrderPdfExtractionError(
+      "No invoice line items were found in this PDF. Please try another file or enter the items manually.",
+    );
+  }
+}
+
+function isValidOrderPdf(file: Express.Multer.File): boolean {
+  return (
+    file.mimetype === "application/pdf" &&
+    file.originalname.toLowerCase().endsWith(".pdf") &&
+    file.buffer.subarray(0, 5).toString("utf8") === "%PDF-"
+  );
+}
+
+function uploadErrorMessage(
+  uploadError: unknown,
+  isBatch = false,
+): string {
+  if (
+    uploadError instanceof multer.MulterError &&
+    uploadError.code === "LIMIT_FILE_SIZE"
+  ) {
+    return "Each PDF must be smaller than 10 MB.";
+  }
+  if (
+    isBatch &&
+    uploadError instanceof multer.MulterError &&
+    uploadError.code === "LIMIT_FILE_COUNT"
+  ) {
+    return `You can upload up to ${MAX_BATCH_ORDER_PDFS} PDFs at a time.`;
+  }
+  return "The PDF upload could not be processed.";
+}
+
 // Helper: convert number to Indian words
 function numberToWords(num: number): string {
   if (num === 0) return "Zero";
@@ -206,6 +343,41 @@ function numberToWords(num: number): string {
   return "INR " + result + " Only";
 }
 
+function roundDecimal(value: number, decimalPlaces: number): number {
+  const factor = 10 ** decimalPlaces;
+  return Math.round((value + Number.EPSILON) * factor) / factor;
+}
+
+function canonicalizeInvoiceItems(
+  items: Array<{
+    description: string;
+    hsnSac?: string | null;
+    quantity: number;
+    unit: string;
+    rate: number;
+  }>,
+) {
+  return items.map((item) => ({
+    ...item,
+    quantity: roundDecimal(item.quantity, 3),
+    rate: roundDecimal(item.rate, 2),
+  }));
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (typeof current !== "object" || current === null) {
+      return false;
+    }
+    if ("code" in current && current.code === "23505") {
+      return true;
+    }
+    current = "cause" in current ? current.cause : null;
+  }
+  return false;
+}
+
 // Normalize a raw DB invoice row + items into API shape
 function normalizeInvoice(inv: any): any {
   return {
@@ -234,11 +406,7 @@ async function getInvoiceWithItems(id: number) {
 router.post("/invoices/import-order", (req, res): void => {
   orderPdfUpload.single("file")(req, res, async (uploadError) => {
     if (uploadError) {
-      const message =
-        uploadError instanceof multer.MulterError &&
-        uploadError.code === "LIMIT_FILE_SIZE"
-          ? "The PDF is too large. Please upload a file smaller than 10 MB."
-          : "The PDF upload could not be processed.";
+      const message = uploadErrorMessage(uploadError);
       req.log.warn({ err: uploadError }, "Order PDF upload failed");
       res.status(400).json({ error: message });
       return;
@@ -250,14 +418,7 @@ router.post("/invoices/import-order", (req, res): void => {
       return;
     }
 
-    const hasPdfExtension = file.originalname.toLowerCase().endsWith(".pdf");
-    const hasPdfSignature =
-      file.buffer.subarray(0, 5).toString("utf8") === "%PDF-";
-    if (
-      file.mimetype !== "application/pdf" ||
-      !hasPdfExtension ||
-      !hasPdfSignature
-    ) {
+    if (!isValidOrderPdf(file)) {
       res.status(400).json({ error: "Only valid PDF files are supported." });
       return;
     }
@@ -281,98 +442,104 @@ router.post("/invoices/import-order", (req, res): void => {
 
     activeOrderImports += 1;
     try {
-      const response = await openai.responses.create({
-        model: "gpt-5-mini",
-        input: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "input_file",
-                filename: file.originalname,
-                file_data: `data:application/pdf;base64,${file.buffer.toString("base64")}`,
-              },
-              {
-                type: "input_text",
-                text: [
-                  "Extract invoice-ready data from this purchase order or order copy for Naye Haveli.",
-                  "Use only information explicitly present in the document. Never guess names, addresses, codes, quantities, rates, or dates.",
-                  "Return null for missing scalar fields and add a concise warning for each important missing or ambiguous value.",
-                  "Keep dates in the wording used by the source document when possible.",
-                  "For consignee, use the delivery/ship-to party. For buyer, use the bill-to/customer/ordering party.",
-                  "For purpose, capture the event, service, supply description, or stated reason for the order.",
-                  "For every ordered line, extract description, HSN/SAC, quantity, unit, and rate. Do not calculate or invent a rate from a total unless the unit rate is explicit.",
-                  "Do not include taxes, subtotals, freight, or grand totals as line items.",
-                  "If a field is unreadable or uncertain, return null and mention it in warnings.",
-                ].join("\n"),
-              },
-            ],
-          },
-        ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "order_pdf_invoice_extraction",
-            strict: true,
-            schema: orderExtractionSchema,
-          },
-        },
-      });
-
-      if (!response.output_text?.trim()) {
-        res.status(422).json({
-          error:
-            "No readable order data was found in this PDF. Please try a clearer copy or enter the invoice manually.",
-        });
-        return;
-      }
-
-      let modelOutput: unknown;
-      try {
-        modelOutput = JSON.parse(response.output_text);
-      } catch {
-        req.log.warn("OpenAI returned non-JSON order extraction output");
-        res.status(422).json({
-          error:
-            "The order could not be converted into invoice fields. Please try again.",
-        });
-        return;
-      }
-
-      const parsed = ImportOrderFromPdfResponse.safeParse(modelOutput);
-      if (!parsed.success) {
-        req.log.warn(
-          { errors: parsed.error.message },
-          "OpenAI returned invalid order extraction data",
-        );
-        res.status(422).json({
-          error:
-            "The extracted order data was incomplete. Please try again or enter it manually.",
-        });
-        return;
-      }
-
-      try {
-        res.json(normalizeOrderExtraction(parsed.data));
-      } catch (normalizationError) {
-        req.log.info(
-          { err: normalizationError },
-          "No invoice line items found in order PDF",
-        );
-        res.status(422).json({
-          error:
-            "No invoice line items were found in this PDF. Please try another file or enter the items manually.",
-        });
-      }
+      res.json(await extractOrderFromPdf(file));
     } catch (error) {
       req.log.error({ err: error }, "Order PDF extraction failed");
-      res.status(502).json({
-        error: "The PDF could not be analyzed right now. Please try again.",
-      });
+      if (error instanceof OrderPdfExtractionError) {
+        res.status(error.statusCode).json({ error: error.message });
+      } else {
+        res.status(502).json({
+          error: "The PDF could not be analyzed right now. Please try again.",
+        });
+      }
     } finally {
       activeOrderImports = Math.max(0, activeOrderImports - 1);
     }
   });
+});
+
+// POST /invoices/import-orders — batch order import, one independent draft per PDF
+router.post("/invoices/import-orders", (req, res): void => {
+  orderPdfsUpload.array("files", MAX_BATCH_ORDER_PDFS)(
+    req,
+    res,
+    async (uploadError) => {
+      if (uploadError) {
+        const message = uploadErrorMessage(uploadError, true);
+        req.log.warn({ err: uploadError }, "Batch order PDF upload failed");
+        res.status(400).json({ error: message });
+        return;
+      }
+
+      const files = (req.files ?? []) as Express.Multer.File[];
+      if (files.length === 0) {
+        res.status(400).json({ error: "Please select at least one PDF file." });
+        return;
+      }
+
+      const validFiles = files.filter(isValidOrderPdf);
+
+      if (activeOrderImports >= ORDER_IMPORT_MAX_CONCURRENCY) {
+        res.status(429).json({
+          error:
+            "The AI importer is busy. Please wait for the current import to finish and try again.",
+        });
+        return;
+      }
+
+      const clientKey = req.ip || req.socket.remoteAddress || "unknown";
+      if (
+        validFiles.length > 0 &&
+        !consumeOrderImportAttempts(clientKey, validFiles.length)
+      ) {
+        res.status(429).json({
+          error:
+            "Too many PDF imports were requested. Please wait a few minutes and try again.",
+        });
+        return;
+      }
+
+      activeOrderImports += 1;
+      try {
+        const results = [];
+        for (const file of files) {
+          if (!isValidOrderPdf(file)) {
+            results.push({
+              fileName: file.originalname,
+              data: null,
+              error: "Only valid PDF files are supported.",
+            });
+            continue;
+          }
+
+          try {
+            results.push({
+              fileName: file.originalname,
+              data: await extractOrderFromPdf(file),
+              error: null,
+            });
+          } catch (error) {
+            req.log.warn(
+              { err: error, fileName: file.originalname },
+              "Batch order PDF extraction failed",
+            );
+            results.push({
+              fileName: file.originalname,
+              data: null,
+              error:
+                error instanceof OrderPdfExtractionError
+                  ? error.message
+                  : "The PDF could not be analyzed right now. Please try again.",
+            });
+          }
+        }
+
+        res.json({ results });
+      } finally {
+        activeOrderImports = Math.max(0, activeOrderImports - 1);
+      }
+    },
+  );
 });
 
 // Helper: current financial year string e.g. "2025-2026"
@@ -475,30 +642,120 @@ router.post("/invoices", async (req, res): Promise<void> => {
   }
 
   const { items, ...invoiceData } = parsed.data;
-  const total = (items ?? []).reduce((sum, item) => sum + item.quantity * item.rate, 0);
+  const canonicalItems = canonicalizeInvoiceItems(items);
+  const total = roundDecimal(
+    canonicalItems.reduce(
+      (sum, item) => sum + item.quantity * item.rate,
+      0,
+    ),
+    2,
+  );
   const amountInWords = numberToWords(total);
 
-  const [newInvoice] = await db
-    .insert(invoicesTable)
-    .values({ ...invoiceData, totalAmount: String(total), amountInWords })
-    .returning();
+  try {
+    const newInvoiceId = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext('nayi-haveli-invoice-create'))`,
+      );
 
-  if (items && items.length > 0) {
-    await db.insert(invoiceItemsTable).values(
-      items.map((item) => ({
-        invoiceId: newInvoice.id,
-        description: item.description,
-        hsnSac: item.hsnSac ?? null,
-        quantity: String(item.quantity),
-        unit: item.unit,
-        rate: String(item.rate),
-        amount: String(item.quantity * item.rate),
-      })),
-    );
+      const duplicate = await tx.query.invoicesTable.findFirst({
+        where: eq(invoicesTable.invoiceNumber, invoiceData.invoiceNumber),
+      });
+      if (duplicate) {
+        const duplicateItems = await tx
+          .select()
+          .from(invoiceItemsTable)
+          .where(eq(invoiceItemsTable.invoiceId, duplicate.id))
+          .orderBy(invoiceItemsTable.id);
+        const nullableFieldsMatch =
+          (duplicate.consigneeName ?? null) ===
+            (invoiceData.consigneeName ?? null) &&
+          (duplicate.consigneeAddress ?? null) ===
+            (invoiceData.consigneeAddress ?? null) &&
+          (duplicate.consigneeState ?? null) ===
+            (invoiceData.consigneeState ?? null) &&
+          (duplicate.consigneePin ?? null) ===
+            (invoiceData.consigneePin ?? null) &&
+          (duplicate.buyerName ?? null) === (invoiceData.buyerName ?? null) &&
+          (duplicate.buyerAddress ?? null) ===
+            (invoiceData.buyerAddress ?? null) &&
+          (duplicate.buyerState ?? null) === (invoiceData.buyerState ?? null) &&
+          (duplicate.buyerPin ?? null) === (invoiceData.buyerPin ?? null) &&
+          (duplicate.buyerOrderNo ?? null) ===
+            (invoiceData.buyerOrderNo ?? null) &&
+          (duplicate.buyerOrderDate ?? null) ===
+            (invoiceData.buyerOrderDate ?? null) &&
+          (duplicate.purpose ?? null) === (invoiceData.purpose ?? null) &&
+          (duplicate.termsOfDelivery ?? null) ===
+            (invoiceData.termsOfDelivery ?? null) &&
+          (duplicate.modeOfPayment ?? null) ===
+            (invoiceData.modeOfPayment ?? null);
+        const itemsMatch =
+          duplicateItems.length === canonicalItems.length &&
+          duplicateItems.every((existingItem, index) => {
+            const requestedItem = canonicalItems[index];
+            return (
+              requestedItem !== undefined &&
+              existingItem.description === requestedItem.description &&
+              (existingItem.hsnSac ?? null) ===
+                (requestedItem.hsnSac ?? null) &&
+              Number(existingItem.quantity) === requestedItem.quantity &&
+              existingItem.unit === requestedItem.unit &&
+              Number(existingItem.rate) === requestedItem.rate
+            );
+          });
+
+        if (
+          duplicate.dated === invoiceData.dated &&
+          nullableFieldsMatch &&
+          itemsMatch
+        ) {
+          return { invoiceId: duplicate.id, wasReplay: true };
+        }
+
+        throw new DuplicateInvoiceNumberError();
+      }
+
+      const [newInvoice] = await tx
+        .insert(invoicesTable)
+        .values({ ...invoiceData, totalAmount: String(total), amountInWords })
+        .returning();
+
+      if (canonicalItems.length > 0) {
+        await tx.insert(invoiceItemsTable).values(
+          canonicalItems.map((item) => ({
+            invoiceId: newInvoice.id,
+            description: item.description,
+            hsnSac: item.hsnSac ?? null,
+            quantity: String(item.quantity),
+            unit: item.unit,
+            rate: String(item.rate),
+            amount: String(roundDecimal(item.quantity * item.rate, 2)),
+          })),
+        );
+      }
+
+      return { invoiceId: newInvoice.id, wasReplay: false };
+    });
+
+    if (newInvoiceId.wasReplay) {
+      req.log.info(
+        { invoiceId: newInvoiceId.invoiceId },
+        "Returning existing invoice for repeated create request",
+      );
+    }
+    const created = await getInvoiceWithItems(newInvoiceId.invoiceId);
+    res.status(201).json(created);
+  } catch (error) {
+    if (error instanceof DuplicateInvoiceNumberError || isUniqueViolation(error)) {
+      res.status(409).json({
+        error:
+          "This invoice number was already used. Refresh the number and try again.",
+      });
+      return;
+    }
+    throw error;
   }
-
-  const created = await getInvoiceWithItems(newInvoice.id);
-  res.status(201).json(created);
 });
 
 // PATCH /invoices/:id
@@ -518,30 +775,63 @@ router.patch("/invoices/:id", async (req, res): Promise<void> => {
 
   const { items, ...invoiceData } = bodyParsed.data;
   const updatePayload: Partial<typeof invoicesTable.$inferInsert> = { ...invoiceData };
+  const canonicalItems =
+    items === undefined ? undefined : canonicalizeInvoiceItems(items);
 
-  if (items !== undefined) {
-    const total = items.reduce((sum, item) => sum + item.quantity * item.rate, 0);
+  if (canonicalItems !== undefined) {
+    const total = roundDecimal(
+      canonicalItems.reduce(
+        (sum, item) => sum + item.quantity * item.rate,
+        0,
+      ),
+      2,
+    );
     updatePayload.totalAmount = String(total);
     updatePayload.amountInWords = numberToWords(total);
-
-    await db.delete(invoiceItemsTable).where(eq(invoiceItemsTable.invoiceId, id));
-    if (items.length > 0) {
-      await db.insert(invoiceItemsTable).values(
-        items.map((item) => ({
-          invoiceId: id,
-          description: item.description,
-          hsnSac: item.hsnSac ?? null,
-          quantity: String(item.quantity),
-          unit: item.unit,
-          rate: String(item.rate),
-          amount: String(item.quantity * item.rate),
-        })),
-      );
-    }
   }
 
-  if (Object.keys(updatePayload).length > 0) {
-    await db.update(invoicesTable).set(updatePayload).where(eq(invoicesTable.id, id));
+  try {
+    await db.transaction(async (tx) => {
+      if (invoiceData.invoiceNumber !== undefined) {
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtext('nayi-haveli-invoice-create'))`,
+        );
+      }
+
+      if (canonicalItems !== undefined) {
+        await tx
+          .delete(invoiceItemsTable)
+          .where(eq(invoiceItemsTable.invoiceId, id));
+        if (canonicalItems.length > 0) {
+          await tx.insert(invoiceItemsTable).values(
+            canonicalItems.map((item) => ({
+              invoiceId: id,
+              description: item.description,
+              hsnSac: item.hsnSac ?? null,
+              quantity: String(item.quantity),
+              unit: item.unit,
+              rate: String(item.rate),
+              amount: String(roundDecimal(item.quantity * item.rate, 2)),
+            })),
+          );
+        }
+      }
+
+      if (Object.keys(updatePayload).length > 0) {
+        await tx
+          .update(invoicesTable)
+          .set(updatePayload)
+          .where(eq(invoicesTable.id, id));
+      }
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({
+        error: "This invoice number is already used by another invoice.",
+      });
+      return;
+    }
+    throw error;
   }
 
   const updated = await getInvoiceWithItems(id);

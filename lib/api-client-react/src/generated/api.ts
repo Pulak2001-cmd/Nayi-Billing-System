@@ -27,6 +27,8 @@ import type {
   InvoiceStats,
   InvoiceUpdate,
   NextInvoiceNumber,
+  OrderPdfImportBatchInput,
+  OrderPdfImportBatchResponse,
   OrderPdfImportInput,
   OrderPdfImportResponse
 } from './api.schemas';
@@ -355,6 +357,79 @@ export const useImportOrderFromPdf = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getImportOrderFromPdfMutationOptions(options));
+    }
+
+export const getImportOrdersFromPdfsUrl = () => {
+
+
+
+
+  return `/api/invoices/import-orders`
+}
+
+/**
+ * @summary Extract invoice data from multiple order PDFs
+ */
+export const importOrdersFromPdfs = async (orderPdfImportBatchInput: OrderPdfImportBatchInput, options?: Parameters<typeof customFetch>[1]): Promise<OrderPdfImportBatchResponse> => {
+    const formData = new FormData();
+orderPdfImportBatchInput.files.forEach(value => formData.append(`files`, value));
+
+  return customFetch<OrderPdfImportBatchResponse>(getImportOrdersFromPdfsUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getImportOrdersFromPdfsMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importOrdersFromPdfs>>, TError,{data: BodyType<OrderPdfImportBatchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importOrdersFromPdfs>>, TError,{data: BodyType<OrderPdfImportBatchInput>}, TContext> => {
+
+const mutationKey = ['importOrdersFromPdfs'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importOrdersFromPdfs>>, {data: BodyType<OrderPdfImportBatchInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importOrdersFromPdfs(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportOrdersFromPdfsMutationResult = NonNullable<Awaited<ReturnType<typeof importOrdersFromPdfs>>>
+    export type ImportOrdersFromPdfsMutationBody = BodyType<OrderPdfImportBatchInput>
+    export type ImportOrdersFromPdfsMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Extract invoice data from multiple order PDFs
+ */
+export const useImportOrdersFromPdfs = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importOrdersFromPdfs>>, TError,{data: BodyType<OrderPdfImportBatchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importOrdersFromPdfs>>,
+        TError,
+        {data: BodyType<OrderPdfImportBatchInput>},
+        TContext
+      > => {
+      return useMutation(getImportOrdersFromPdfsMutationOptions(options));
     }
 
 export const getGetNextInvoiceNumberUrl = () => {
