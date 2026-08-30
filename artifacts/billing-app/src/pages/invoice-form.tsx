@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -32,11 +32,14 @@ import {
   RefreshCw,
   SkipForward,
   FileText,
+  Download,
+  ExternalLink,
 } from 'lucide-react';
 import { Link } from 'wouter';
 
 const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
-const MAX_BATCH_ORDER_PDFS = 5;
+const MAX_BATCH_ORDER_PDFS = 50;
+const MAX_BATCH_ORDER_PDF_BYTES = 200 * 1024 * 1024;
 
 interface InvoiceFormItem {
   id: string;
@@ -192,6 +195,17 @@ export default function InvoiceForm() {
       toast({
         title: 'PDF is too large',
         description: `${oversizedFile.name} is larger than 10 MB.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const combinedSize = files.reduce((total, file) => total + file.size, 0);
+    if (combinedSize > MAX_BATCH_ORDER_PDF_BYTES) {
+      setOrderPdfs([]);
+      toast({
+        title: 'PDF batch is too large',
+        description: 'The combined PDF upload must be 200 MB or smaller.',
         variant: 'destructive',
       });
       return;
@@ -361,11 +375,25 @@ export default function InvoiceForm() {
       draft.status === 'reviewing' ||
       draft.status === 'failed',
   );
+  const [activePdfUrl, setActivePdfUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeDraft) {
+      setActivePdfUrl(null);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(activeDraft.file);
+    setActivePdfUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [activeDraft?.id, activeDraft?.file]);
 
   const totalAmount = items.reduce(
     (sum, item) => sum + Number(item.quantity) * Number(item.rate),
     0,
   );
+
+  const isReviewMode = orderPdfs.length > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -540,171 +568,279 @@ export default function InvoiceForm() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <Card className="border-primary/30 bg-primary/5 overflow-hidden">
-            <CardHeader className="pb-4">
-              <CardTitle className="text-xl font-serif flex items-center gap-2">
-                <FileUp className="w-5 h-5 text-primary" />
-                Import Order Copies with AI
-              </CardTitle>
-              <p className="text-sm text-muted-foreground">
-                Upload up to five order-copy PDFs together. Each PDF becomes a
-                separate invoice draft for you to review and finalize.
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex flex-col md:flex-row md:items-end gap-3">
-                <div className="flex-1 space-y-2">
-                  <Label htmlFor="orderPdfs">Order PDFs</Label>
-                  <Input
-                    id="orderPdfs"
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    multiple
-                    disabled={importOrders.isPending || hasOpenDrafts}
-                    onChange={(event) =>
-                      handleOrderPdfsChange(
-                        event.target.files
-                          ? Array.from(event.target.files)
-                          : [],
-                      )
-                    }
-                    data-testid="input-order-pdfs"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Up to 5 PDFs, maximum 10 MB each. Consignee, invoice number,
-                    and invoice date stay controlled by this app.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  onClick={handleImportOrders}
-                  disabled={
-                    orderPdfs.length === 0 ||
-                    importOrders.isPending ||
-                    orderDrafts.length > 0
-                  }
-                  data-testid="button-import-orders"
-                >
-                  {importOrders.isPending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Reading PDFs...
-                    </>
-                  ) : (
-                    <>
-                      <FileUp className="w-4 h-4 mr-2" />
-                      Extract {orderPdfs.length || ''} Order
-                      {orderPdfs.length === 1 ? '' : 's'}
-                    </>
-                  )}
-                </Button>
-              </div>
+        <form onSubmit={handleSubmit}>
+          <div
+            className={
+              isReviewMode
+                ? 'grid items-start gap-4 lg:gap-6 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] xl:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]'
+                : 'space-y-6'
+            }
+          >
+            {/* LEFT COLUMN / TOP BANNER */}
+            <div className={isReviewMode ? "flex flex-col gap-4 lg:sticky lg:top-6 lg:h-[calc(100dvh-3rem)] max-h-[1200px]" : "w-full"}>
 
-              {orderPdfs.length > 0 && orderDrafts.length === 0 && (
-                <div className="rounded-lg border border-border bg-background/70 p-3">
-                  <p className="text-sm font-medium mb-2">
-                    Selected {orderPdfs.length} PDF{orderPdfs.length === 1 ? '' : 's'}
-                  </p>
-                  <ul className="space-y-1.5">
-                    {orderPdfs.map((file, index) => (
-                      <li
-                        key={`${file.name}-${file.lastModified}-${index}`}
-                        className="flex items-center gap-2 text-sm text-muted-foreground"
-                      >
-                        <FileText className="w-4 h-4 shrink-0" />
-                        <span className="truncate">{file.name}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {orderDrafts.length > 0 && (
-                <div
-                  className="rounded-lg border border-border bg-background/80 p-3 space-y-3"
-                  data-testid="order-review-queue"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold">Invoice review queue</p>
-                    <p className="text-xs text-muted-foreground">
-                      {completedDraftCount} finalized · {reviewableDraftCount - completedDraftCount} awaiting review
+              <Card className={`border-primary/30 bg-primary/5 flex flex-col ${isReviewMode ? 'shrink-0 max-h-[45vh] lg:max-h-[40vh]' : ''}`}>
+                <CardHeader className={isReviewMode ? "p-3 pb-1" : "pb-4"}>
+                  <CardTitle className={`${isReviewMode ? 'text-base' : 'text-xl'} font-serif flex items-center gap-2`}>
+                    <FileUp className={`${isReviewMode ? 'w-4 h-4' : 'w-5 h-5'} text-primary`} />
+                    Import Order Copies
+                  </CardTitle>
+                  {!isReviewMode && (
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Upload up to 50 order-copy PDFs together. Each PDF becomes a
+                      separate invoice draft for you to review and finalize.
                     </p>
+                  )}
+                </CardHeader>
+                <CardContent className={isReviewMode ? "p-3 pt-0 flex flex-col gap-3 overflow-hidden min-h-0" : "space-y-4"}>
+                  <div className={isReviewMode ? "flex flex-col gap-2 shrink-0" : "flex flex-col md:flex-row md:items-end gap-3"}>
+                    <div className={isReviewMode ? "" : "flex-1 space-y-2"}>
+                      {!isReviewMode && <Label htmlFor="orderPdfs">Order PDFs</Label>}
+                      <Input
+                        id="orderPdfs"
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        multiple
+                        disabled={importOrders.isPending || hasOpenDrafts}
+                        onChange={(event) =>
+                          handleOrderPdfsChange(
+                            event.target.files
+                              ? Array.from(event.target.files)
+                              : [],
+                          )
+                        }
+                        data-testid="input-order-pdfs"
+                        className={isReviewMode ? "h-8 text-xs file:mr-2 file:py-0 file:px-2" : ""}
+                      />
+                      {!isReviewMode && (
+                        <p className="text-xs text-muted-foreground">
+                          Up to 50 PDFs, maximum 10 MB each and 200 MB combined.
+                          Consignee, invoice number, and invoice date stay controlled
+                          by this app.
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      onClick={handleImportOrders}
+                      disabled={
+                        orderPdfs.length === 0 ||
+                        importOrders.isPending ||
+                        orderDrafts.length > 0
+                      }
+                      data-testid="button-import-orders"
+                      size={isReviewMode ? "sm" : "default"}
+                      className={isReviewMode ? "w-full" : ""}
+                    >
+                      {importOrders.isPending ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Reading PDFs...
+                        </>
+                      ) : (
+                        <>
+                          <FileUp className="w-4 h-4 mr-2" />
+                          Extract {orderPdfs.length || ''} Order
+                          {orderPdfs.length === 1 ? '' : 's'}
+                        </>
+                      )}
+                    </Button>
                   </div>
-                  <div className="space-y-2">
-                    {orderDrafts.map((draft, index) => {
-                      const statusLabel =
-                        draft.status === 'reviewing'
-                          ? 'Reviewing now'
-                          : draft.status === 'completed'
-                            ? 'Finalized'
-                            : draft.status === 'failed'
-                              ? 'Import failed'
-                              : draft.status === 'skipped'
-                                ? 'Skipped'
-                                : 'Waiting';
-                      const statusClass =
-                        draft.status === 'completed'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : draft.status === 'reviewing'
-                            ? 'bg-primary/10 text-primary'
-                            : draft.status === 'failed'
-                              ? 'bg-destructive/10 text-destructive'
-                              : 'bg-muted text-muted-foreground';
 
-                      return (
-                        <div
-                          key={draft.id}
-                          className="rounded-md border border-border bg-card p-3"
-                          data-testid={`order-draft-${index}`}
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 flex items-start gap-2">
-                              <FileText className="w-4 h-4 mt-0.5 shrink-0 text-muted-foreground" />
-                              <div className="min-w-0">
-                                <p className="text-sm font-medium truncate">{draft.fileName}</p>
-                                {draft.error && draft.status === 'failed' && (
-                                  <p className="text-xs text-destructive mt-1">{draft.error}</p>
-                                )}
-                              </div>
-                            </div>
-                            <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${statusClass}`}>
-                              {statusLabel}
-                            </span>
+                  {orderPdfs.length > 0 && orderDrafts.length === 0 && (
+                    <div className={`rounded-md border border-border bg-background/70 flex flex-col overflow-hidden ${isReviewMode ? 'min-h-0' : 'p-3'}`}>
+                      {isReviewMode ? (
+                        <>
+                          <div className="bg-muted/30 px-3 py-1.5 text-xs font-semibold border-b shrink-0 text-muted-foreground">
+                            Selected {orderPdfs.length} PDF{orderPdfs.length === 1 ? '' : 's'}
                           </div>
-                          {draft.status === 'failed' && (
-                            <div className="flex gap-2 mt-3">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleRetryDraft(draft)}
-                                disabled={importOrders.isPending}
-                                data-testid={`button-retry-draft-${index}`}
+                          <ul className="overflow-y-auto p-1 max-h-[30vh]">
+                            {orderPdfs.map((file, index) => (
+                              <li
+                                key={`${file.name}-${file.lastModified}-${index}`}
+                                className="flex items-center gap-2 px-2 py-1.5 text-xs text-foreground hover:bg-muted/50 rounded-sm"
                               >
-                                <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-                                Retry
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => handleSkipDraft(draft.id)}
-                                disabled={importOrders.isPending}
-                                data-testid={`button-skip-draft-${index}`}
-                              >
-                                <SkipForward className="w-3.5 h-3.5 mr-1.5" />
-                                Skip
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                                <FileText className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                                <span className="truncate">{file.name}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : null}
+                    </div>
+                  )}
 
+                  {orderDrafts.length > 0 && (
+                    <div
+                      className="rounded-md border border-border bg-background/80 flex flex-col overflow-hidden min-h-0"
+                      data-testid="order-review-queue"
+                    >
+                      <div className="bg-muted/30 px-3 py-2 text-xs border-b flex justify-between items-center shrink-0">
+                        <span className="font-semibold">Review queue</span>
+                        <span className="text-muted-foreground font-medium">
+                          {completedDraftCount} / {reviewableDraftCount} done
+                        </span>
+                      </div>
+                      <div className="overflow-y-auto p-1.5 space-y-0.5">
+                        {orderDrafts.map((draft, index) => {
+                          const isFailed = draft.status === 'failed';
+                          const statusLabel =
+                            draft.status === 'reviewing'
+                              ? 'Reviewing now'
+                              : draft.status === 'completed'
+                                ? 'Finalized'
+                                : draft.status === 'failed'
+                                  ? 'Import failed'
+                                  : draft.status === 'skipped'
+                                    ? 'Skipped'
+                                    : 'Waiting';
+
+                          const statusColor =
+                            draft.status === 'completed'
+                              ? 'bg-emerald-500'
+                              : draft.status === 'reviewing'
+                                ? 'bg-primary'
+                                : draft.status === 'failed'
+                                  ? 'bg-destructive'
+                                  : draft.status === 'skipped'
+                                    ? 'bg-muted-foreground/40'
+                                    : 'bg-muted-foreground/30';
+
+                          return (
+                            <div
+                              key={draft.id}
+                              className={`px-2 py-1.5 rounded-sm border text-sm transition-colors ${
+                                draft.id === activeDraftId
+                                  ? 'bg-primary/5 border-primary/30 shadow-sm'
+                                  : 'bg-card border-transparent hover:border-border'
+                              } flex flex-col gap-1 group`}
+                              data-testid={`order-draft-${index}`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0 flex-1">
+                                  <FileText className={`w-3.5 h-3.5 shrink-0 ${draft.id === activeDraftId ? 'text-primary' : 'text-muted-foreground'}`} />
+                                  <span className="text-xs truncate font-medium" title={draft.fileName}>
+                                    {draft.fileName}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {isFailed && (
+                                    <div className="flex items-center gap-0.5 mr-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity">
+                                      <Button
+                                        type="button"
+                                        size="icon"
+                                        variant="ghost"
+                                        className="h-6 w-6 rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted"
+                                        onClick={() => handleRetryDraft(draft)}
+                                        disabled={importOrders.isPending}
+                                        data-testid={`button-retry-draft-${index}`}
+                                        title="Retry"
+                                        aria-label={`Retry ${draft.fileName}`}
+                                      >
+                                        <RefreshCw className="w-3.5 h-3.5" />
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        size="icon"
+                                        variant="ghost"
+                                        className="h-6 w-6 rounded-sm text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                        onClick={() => handleSkipDraft(draft.id)}
+                                        disabled={importOrders.isPending}
+                                        data-testid={`button-skip-draft-${index}`}
+                                        title="Skip"
+                                        aria-label={`Skip ${draft.fileName}`}
+                                      >
+                                        <SkipForward className="w-3.5 h-3.5" />
+                                      </Button>
+                                    </div>
+                                  )}
+                                  <span className={`w-2 h-2 rounded-full ${statusColor}`} title={statusLabel} />
+                                </div>
+                              </div>
+                              {isFailed && draft.error && (
+                                <p className="text-[10px] text-destructive ml-5 truncate" title={draft.error}>
+                                  {draft.error}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {activeDraft && (
+                <Card
+                  className="flex-1 min-h-0 flex flex-col border-card-border bg-card overflow-hidden"
+                  data-testid="card-original-pdf"
+                >
+                  <CardHeader className="border-b border-border p-3 shrink-0 bg-muted/10">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText className="w-4 h-4 text-primary shrink-0" />
+                        <div className="min-w-0">
+                          <h3 className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">
+                            Original Order Copy
+                          </h3>
+                          <p
+                            className="text-sm font-medium truncate text-foreground"
+                            title={activeDraft.fileName}
+                            data-testid="text-active-pdf-name"
+                          >
+                            {activeDraft.fileName}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary uppercase tracking-wider">
+                        Reviewing
+                      </span>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="flex-1 min-h-0 flex flex-col p-0">
+                    <div className="flex-1 h-[50vh] lg:h-auto lg:min-h-0 bg-muted relative">
+                      {activePdfUrl ? (
+                        <iframe
+                          src={activePdfUrl}
+                          title={`Original order copy: ${activeDraft.fileName}`}
+                          className="absolute inset-0 w-full h-full bg-white border-0"
+                          data-testid="pdf-order-preview"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
+                          Preparing PDF preview…
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 p-2 bg-muted/30 border-t border-border shrink-0 overflow-x-auto">
+                      <a
+                        href={activePdfUrl ?? undefined}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-primary transition-colors hover:bg-muted whitespace-nowrap"
+                        data-testid="link-open-original-pdf"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Open full PDF
+                      </a>
+                      <a
+                        href={activePdfUrl ?? undefined}
+                        download={activeDraft.fileName}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-primary transition-colors hover:bg-muted whitespace-nowrap"
+                        data-testid="link-download-original-pdf"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download
+                      </a>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+
+            {/* RIGHT COLUMN (Main Form Fields & Alerts) */}
+            <div className="space-y-6 lg:min-w-0">
               {importedFileName && (
                 <Alert className="border-emerald-600/30 bg-emerald-50 text-emerald-950">
                   <CircleCheck className="h-4 w-4 text-emerald-700" />
@@ -733,270 +869,270 @@ export default function InvoiceForm() {
                   </AlertDescription>
                 </Alert>
               )}
-            </CardContent>
-          </Card>
 
-          {/* Invoice Details */}
-          <Card className="border-card-border bg-card">
-            <CardHeader>
-              <CardTitle className="text-xl font-serif">Invoice Details</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="invoiceNumber">Invoice Number *</Label>
-                  <Input
-                    id="invoiceNumber"
-                    value={invoiceNumber}
-                    onChange={(e) => setInvoiceNumber(e.target.value)}
-                    className="font-mono"
-                    required
-                    data-testid="input-invoice-number"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="datedISO">Invoice Date *</Label>
-                  <Input
-                    id="datedISO"
-                    type="date"
-                    value={datedISO}
-                    onChange={(e) => setDatedISO(e.target.value)}
-                    required
-                    data-testid="input-date"
-                  />
-                  {datedISO && (
-                    <p className="text-xs text-muted-foreground mt-1">Will appear as: {formatDateToText(datedISO)}</p>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Consignee & Buyer */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card className="border-card-border bg-card">
-              <CardHeader>
-                <CardTitle className="text-xl font-serif">Consignee (Ship To)</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <Label htmlFor="consigneeName">Name</Label>
-                  <Input id="consigneeName" value={consigneeName} onChange={(e) => setConsigneeName(e.target.value)} data-testid="input-consignee-name" />
-                </div>
-                <div>
-                  <Label htmlFor="consigneeAddress">Address</Label>
-                  <Input id="consigneeAddress" value={consigneeAddress} onChange={(e) => setConsigneeAddress(e.target.value)} data-testid="input-consignee-address" />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="consigneeState">State</Label>
-                    <Input id="consigneeState" value={consigneeState} onChange={(e) => setConsigneeState(e.target.value)} data-testid="input-consignee-state" />
-                  </div>
-                  <div>
-                    <Label htmlFor="consigneePin">PIN</Label>
-                    <Input id="consigneePin" value={consigneePin} onChange={(e) => setConsigneePin(e.target.value)} data-testid="input-consignee-pin" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-card-border bg-card">
-              <CardHeader>
-                <CardTitle className="text-xl font-serif">Buyer (Bill To)</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <Label htmlFor="buyerName">Name</Label>
-                  <Input id="buyerName" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} data-testid="input-buyer-name" />
-                </div>
-                <div>
-                  <Label htmlFor="buyerAddress">Address</Label>
-                  <Input id="buyerAddress" value={buyerAddress} onChange={(e) => setBuyerAddress(e.target.value)} data-testid="input-buyer-address" />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="buyerState">State</Label>
-                    <Input id="buyerState" value={buyerState} onChange={(e) => setBuyerState(e.target.value)} data-testid="input-buyer-state" />
-                  </div>
-                  <div>
-                    <Label htmlFor="buyerPin">PIN</Label>
-                    <Input id="buyerPin" value={buyerPin} onChange={(e) => setBuyerPin(e.target.value)} data-testid="input-buyer-pin" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Buyer's Order */}
-          <Card className="border-card-border bg-card">
-            <CardHeader>
-              <CardTitle className="text-xl font-serif">Buyer's Order Details</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="buyerOrderNo">Buyer's Order No.</Label>
-                  <Input
-                    id="buyerOrderNo"
-                    value={buyerOrderNo}
-                    onChange={(e) => setBuyerOrderNo(e.target.value)}
-                    placeholder="e.g. ORD/2025/001"
-                    data-testid="input-buyer-order-no"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="buyerOrderDate">Order Date</Label>
-                  <Input
-                    id="buyerOrderDate"
-                    value={buyerOrderDate}
-                    onChange={(e) => setBuyerOrderDate(e.target.value)}
-                    placeholder="e.g. 1ST JULY 2026"
-                    data-testid="input-buyer-order-date"
-                  />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="purpose">Purpose</Label>
-                <Input
-                  id="purpose"
-                  value={purpose}
-                  onChange={(e) => setPurpose(e.target.value)}
-                  placeholder="e.g. BILL FOR REFRESHMENT AT DM BUNGLOW ON 04TH MAY 2026"
-                  data-testid="input-purpose"
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Additional Details */}
-          <Card className="border-card-border bg-card">
-            <CardHeader>
-              <CardTitle className="text-xl font-serif">Additional Details</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="termsOfDelivery">Terms of Delivery</Label>
-                  <Input id="termsOfDelivery" value={termsOfDelivery} onChange={(e) => setTermsOfDelivery(e.target.value)} data-testid="input-terms-delivery" />
-                </div>
-                <div>
-                  <Label htmlFor="modeOfPayment">Mode of Payment</Label>
-                  <Input id="modeOfPayment" value={modeOfPayment} onChange={(e) => setModeOfPayment(e.target.value)} data-testid="input-mode-payment" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Line Items */}
-          <Card className="border-card-border bg-card">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-xl font-serif">Line Items</CardTitle>
-              <Button type="button" onClick={addItem} variant="outline" size="sm" data-testid="button-add-item">
-                <Plus className="w-4 h-4 mr-2" />
-                Add Item
-              </Button>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {items.map((item, index) => (
-                  <div key={item.id} className="border border-border rounded-lg p-4 space-y-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-semibold text-sm text-muted-foreground">Item {index + 1}</span>
-                      {items.length > 1 && (
-                        <Button type="button" variant="ghost" size="sm" onClick={() => removeItem(item.id)} data-testid={`button-remove-item-${index}`}>
-                          <Trash2 className="w-4 h-4 text-destructive" />
-                        </Button>
+              {/* Invoice Details */}
+              <Card className="border-card-border bg-card">
+                <CardHeader>
+                  <CardTitle className="text-xl font-serif">Invoice Details</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="invoiceNumber">Invoice Number *</Label>
+                      <Input
+                        id="invoiceNumber"
+                        value={invoiceNumber}
+                        onChange={(e) => setInvoiceNumber(e.target.value)}
+                        className="font-mono"
+                        required
+                        data-testid="input-invoice-number"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="datedISO">Invoice Date *</Label>
+                      <Input
+                        id="datedISO"
+                        type="date"
+                        value={datedISO}
+                        onChange={(e) => setDatedISO(e.target.value)}
+                        required
+                        data-testid="input-date"
+                      />
+                      {datedISO && (
+                        <p className="text-xs text-muted-foreground mt-1">Will appear as: {formatDateToText(datedISO)}</p>
                       )}
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
-                      <div className="md:col-span-2">
-                        <Label htmlFor={`desc-${item.id}`}>Description *</Label>
-                        <Input id={`desc-${item.id}`} value={item.description} onChange={(e) => updateItem(item.id, 'description', e.target.value)} required data-testid={`input-item-description-${index}`} />
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Consignee & Buyer */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <Card className="border-card-border bg-card">
+                  <CardHeader>
+                    <CardTitle className="text-xl font-serif">Consignee (Ship To)</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="consigneeName">Name</Label>
+                      <Input id="consigneeName" value={consigneeName} onChange={(e) => setConsigneeName(e.target.value)} data-testid="input-consignee-name" />
+                    </div>
+                    <div>
+                      <Label htmlFor="consigneeAddress">Address</Label>
+                      <Input id="consigneeAddress" value={consigneeAddress} onChange={(e) => setConsigneeAddress(e.target.value)} data-testid="input-consignee-address" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="consigneeState">State</Label>
+                        <Input id="consigneeState" value={consigneeState} onChange={(e) => setConsigneeState(e.target.value)} data-testid="input-consignee-state" />
                       </div>
                       <div>
-                        <Label htmlFor={`hsn-${item.id}`}>HSN/SAC</Label>
-                        <Input id={`hsn-${item.id}`} value={item.hsnSac} onChange={(e) => updateItem(item.id, 'hsnSac', e.target.value)} data-testid={`input-item-hsn-${index}`} />
-                      </div>
-                      <div>
-                        <Label htmlFor={`qty-${item.id}`}>Quantity</Label>
-                        <Input
-                          id={`qty-${item.id}`}
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={item.quantity}
-                          onChange={(e) =>
-                            updateItem(
-                              item.id,
-                              'quantity',
-                              e.target.value === '' ? '' : Number(e.target.value),
-                            )
-                          }
-                          data-testid={`input-item-quantity-${index}`}
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor={`unit-${item.id}`}>Unit</Label>
-                        <Input id={`unit-${item.id}`} value={item.unit} onChange={(e) => updateItem(item.id, 'unit', e.target.value)} data-testid={`input-item-unit-${index}`} />
-                      </div>
-                      <div>
-                        <Label htmlFor={`rate-${item.id}`}>Rate (₹)</Label>
-                        <Input
-                          id={`rate-${item.id}`}
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={item.rate}
-                          onChange={(e) =>
-                            updateItem(
-                              item.id,
-                              'rate',
-                              e.target.value === '' ? '' : Number(e.target.value),
-                            )
-                          }
-                          data-testid={`input-item-rate-${index}`}
-                        />
+                        <Label htmlFor="consigneePin">PIN</Label>
+                        <Input id="consigneePin" value={consigneePin} onChange={(e) => setConsigneePin(e.target.value)} data-testid="input-consignee-pin" />
                       </div>
                     </div>
-                    <div className="text-right">
-                      <span className="text-sm text-muted-foreground">Amount: </span>
-                      <span className="font-semibold text-lg">
-                        ₹{(Number(item.quantity) * Number(item.rate)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </span>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-card-border bg-card">
+                  <CardHeader>
+                    <CardTitle className="text-xl font-serif">Buyer (Bill To)</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label htmlFor="buyerName">Name</Label>
+                      <Input id="buyerName" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} data-testid="input-buyer-name" />
+                    </div>
+                    <div>
+                      <Label htmlFor="buyerAddress">Address</Label>
+                      <Input id="buyerAddress" value={buyerAddress} onChange={(e) => setBuyerAddress(e.target.value)} data-testid="input-buyer-address" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="buyerState">State</Label>
+                        <Input id="buyerState" value={buyerState} onChange={(e) => setBuyerState(e.target.value)} data-testid="input-buyer-state" />
+                      </div>
+                      <div>
+                        <Label htmlFor="buyerPin">PIN</Label>
+                        <Input id="buyerPin" value={buyerPin} onChange={(e) => setBuyerPin(e.target.value)} data-testid="input-buyer-pin" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Buyer's Order */}
+              <Card className="border-card-border bg-card">
+                <CardHeader>
+                  <CardTitle className="text-xl font-serif">Buyer's Order Details</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="buyerOrderNo">Buyer's Order No.</Label>
+                      <Input
+                        id="buyerOrderNo"
+                        value={buyerOrderNo}
+                        onChange={(e) => setBuyerOrderNo(e.target.value)}
+                        placeholder="e.g. ORD/2025/001"
+                        data-testid="input-buyer-order-no"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="buyerOrderDate">Order Date</Label>
+                      <Input
+                        id="buyerOrderDate"
+                        value={buyerOrderDate}
+                        onChange={(e) => setBuyerOrderDate(e.target.value)}
+                        placeholder="e.g. 1ST JULY 2026"
+                        data-testid="input-buyer-order-date"
+                      />
                     </div>
                   </div>
-                ))}
-              </div>
+                  <div>
+                    <Label htmlFor="purpose">Purpose</Label>
+                    <Input
+                      id="purpose"
+                      value={purpose}
+                      onChange={(e) => setPurpose(e.target.value)}
+                      placeholder="e.g. BILL FOR REFRESHMENT AT DM BUNGLOW ON 04TH MAY 2026"
+                      data-testid="input-purpose"
+                    />
+                  </div>
+                </CardContent>
+              </Card>
 
-              <div className="mt-6 pt-6 border-t border-border flex justify-between items-center">
-                <span className="text-lg font-serif font-semibold">Total Amount:</span>
-                <span className="text-3xl font-serif font-bold text-primary" data-testid="text-total-amount">
-                  ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
+              {/* Additional Details */}
+              <Card className="border-card-border bg-card">
+                <CardHeader>
+                  <CardTitle className="text-xl font-serif">Additional Details</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="termsOfDelivery">Terms of Delivery</Label>
+                      <Input id="termsOfDelivery" value={termsOfDelivery} onChange={(e) => setTermsOfDelivery(e.target.value)} data-testid="input-terms-delivery" />
+                    </div>
+                    <div>
+                      <Label htmlFor="modeOfPayment">Mode of Payment</Label>
+                      <Input id="modeOfPayment" value={modeOfPayment} onChange={(e) => setModeOfPayment(e.target.value)} data-testid="input-mode-payment" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
 
-          <div className="flex justify-end gap-4">
-            <Link href="/invoices">
-              <Button type="button" variant="outline" data-testid="button-cancel">Cancel</Button>
-            </Link>
-            <Button
-              type="submit"
-              disabled={
-                createInvoice.isPending ||
-                (orderDrafts.length > 0 && !activeDraft)
-              }
-              data-testid="button-submit"
-            >
-              {createInvoice.isPending
-                ? activeDraft
-                  ? 'Finalizing...'
-                  : 'Creating...'
-                : activeDraft
-                  ? `Finalize Invoice ${completedDraftCount + 1} of ${reviewableDraftCount}`
-                  : 'Create Invoice'}
-            </Button>
+              {/* Line Items */}
+              <Card className="border-card-border bg-card">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle className="text-xl font-serif">Line Items</CardTitle>
+                  <Button type="button" onClick={addItem} variant="outline" size="sm" data-testid="button-add-item">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Item
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {items.map((item, index) => (
+                      <div key={item.id} className="border border-border rounded-lg p-4 space-y-4">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-semibold text-sm text-muted-foreground">Item {index + 1}</span>
+                          {items.length > 1 && (
+                            <Button type="button" variant="ghost" size="sm" onClick={() => removeItem(item.id)} data-testid={`button-remove-item-${index}`}>
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
+                          <div className="md:col-span-2">
+                            <Label htmlFor={`desc-${item.id}`}>Description *</Label>
+                            <Input id={`desc-${item.id}`} value={item.description} onChange={(e) => updateItem(item.id, 'description', e.target.value)} required data-testid={`input-item-description-${index}`} />
+                          </div>
+                          <div>
+                            <Label htmlFor={`hsn-${item.id}`}>HSN/SAC</Label>
+                            <Input id={`hsn-${item.id}`} value={item.hsnSac} onChange={(e) => updateItem(item.id, 'hsnSac', e.target.value)} data-testid={`input-item-hsn-${index}`} />
+                          </div>
+                          <div>
+                            <Label htmlFor={`qty-${item.id}`}>Quantity</Label>
+                            <Input
+                              id={`qty-${item.id}`}
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={item.quantity}
+                              onChange={(e) =>
+                                updateItem(
+                                  item.id,
+                                  'quantity',
+                                  e.target.value === '' ? '' : Number(e.target.value),
+                                )
+                              }
+                              data-testid={`input-item-quantity-${index}`}
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor={`unit-${item.id}`}>Unit</Label>
+                            <Input id={`unit-${item.id}`} value={item.unit} onChange={(e) => updateItem(item.id, 'unit', e.target.value)} data-testid={`input-item-unit-${index}`} />
+                          </div>
+                          <div>
+                            <Label htmlFor={`rate-${item.id}`}>Rate (₹)</Label>
+                            <Input
+                              id={`rate-${item.id}`}
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={item.rate}
+                              onChange={(e) =>
+                                updateItem(
+                                  item.id,
+                                  'rate',
+                                  e.target.value === '' ? '' : Number(e.target.value),
+                                )
+                              }
+                              data-testid={`input-item-rate-${index}`}
+                            />
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-sm text-muted-foreground">Amount: </span>
+                          <span className="font-semibold text-lg">
+                            ₹{(Number(item.quantity) * Number(item.rate)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-6 pt-6 border-t border-border flex justify-between items-center">
+                    <span className="text-lg font-serif font-semibold">Total Amount:</span>
+                    <span className="text-3xl font-serif font-bold text-primary" data-testid="text-total-amount">
+                      ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="flex justify-end gap-4">
+                <Link href="/invoices">
+                  <Button type="button" variant="outline" data-testid="button-cancel">Cancel</Button>
+                </Link>
+                <Button
+                  type="submit"
+                  disabled={
+                    createInvoice.isPending ||
+                    (orderDrafts.length > 0 && !activeDraft)
+                  }
+                  data-testid="button-submit"
+                >
+                  {createInvoice.isPending
+                    ? activeDraft
+                      ? 'Finalizing...'
+                      : 'Creating...'
+                    : activeDraft
+                      ? `Finalize Invoice ${completedDraftCount + 1} of ${reviewableDraftCount}`
+                      : 'Create Invoice'}
+                </Button>
+              </div>
+            </div>
           </div>
         </form>
       </div>

@@ -41,9 +41,9 @@ export interface OrderPdfImportInput {
 
 export interface OrderPdfImportBatchInput {
   /**
-     * Up to five order-copy PDFs, each up to 10 MB
+     * Up to 50 order-copy PDFs, each up to 10 MB and 200 MB combined
      * @minItems 1
-     * @maxItems 5
+     * @maxItems 50
      */
   files: Blob[];
 }

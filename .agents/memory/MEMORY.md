@@ -1,1 +1,2 @@
 - [Multer single-file part limit](multer-single-file-part-limit.md) — keep multipart `parts` above 1; Busboy rejected a valid one-file upload when the limit was exactly 1.
+- [Large PDF batch buffering](large-pdf-batch-buffering.md) — keep high-count imports disk-backed and admission-limited; memory buffering can exhaust the API process.

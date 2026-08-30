@@ -150,12 +150,12 @@ export const ImportOrderFromPdfResponse = zod.object({
 /**
  * @summary Extract invoice data from multiple order PDFs
  */
-export const importOrdersFromPdfsBodyFilesMax = 5;
+export const importOrdersFromPdfsBodyFilesMax = 50;
 
 
 
 export const ImportOrdersFromPdfsBody = zod.object({
-  "files": zod.array(zod.instanceof(File)).min(1).max(importOrdersFromPdfsBodyFilesMax).describe('Up to five order-copy PDFs, each up to 10 MB')
+  "files": zod.array(zod.instanceof(File)).min(1).max(importOrdersFromPdfsBodyFilesMax).describe('Up to 50 order-copy PDFs, each up to 10 MB and 200 MB combined')
 })
 
 export const ImportOrdersFromPdfsResponse = zod.object({

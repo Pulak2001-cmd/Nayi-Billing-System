@@ -1,6 +1,9 @@
 import { Router, type IRouter } from "express";
 import { eq, desc, sql } from "drizzle-orm";
 import multer from "multer";
+import { randomUUID } from "node:crypto";
+import { open, readFile, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { db, invoicesTable, invoiceItemsTable } from "@workspace/db";
 import {
@@ -14,12 +17,17 @@ import {
 
 const router: IRouter = Router();
 const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
-const MAX_BATCH_ORDER_PDFS = 5;
+const MAX_BATCH_ORDER_PDFS = 50;
+const MAX_BATCH_ORDER_PDF_BYTES = 200 * 1024 * 1024;
+const MAX_BATCH_MULTIPART_BYTES = MAX_BATCH_ORDER_PDF_BYTES + 1024 * 1024;
+const MAX_CONCURRENT_BATCH_UPLOADS = 2;
 const ORDER_IMPORT_WINDOW_MS = 10 * 60 * 1000;
-const ORDER_IMPORT_LIMIT = 10;
-const ORDER_IMPORT_MAX_CONCURRENCY = 2;
+const ORDER_IMPORT_LIMIT = 100;
+const ORDER_IMPORT_MAX_CONCURRENCY = 6;
 const orderImportAttempts = new Map<string, number[]>();
 let activeOrderImports = 0;
+let activeBatchUploads = 0;
+const orderImportWaiters: Array<() => void> = [];
 const orderPdfUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -30,7 +38,11 @@ const orderPdfUpload = multer({
   },
 });
 const orderPdfsUpload = multer({
-  storage: multer.memoryStorage(),
+  storage: multer.diskStorage({
+    destination: (_req, _file, callback) => callback(null, tmpdir()),
+    filename: (_req, _file, callback) =>
+      callback(null, `nayi-haveli-order-${randomUUID()}.pdf`),
+  }),
   limits: {
     fileSize: MAX_ORDER_PDF_SIZE,
     files: MAX_BATCH_ORDER_PDFS,
@@ -38,6 +50,25 @@ const orderPdfsUpload = multer({
     parts: MAX_BATCH_ORDER_PDFS + 1,
   },
 });
+
+async function withOrderImportSlot<T>(work: () => Promise<T>): Promise<T> {
+  if (activeOrderImports >= ORDER_IMPORT_MAX_CONCURRENCY) {
+    await new Promise<void>((resolve) => orderImportWaiters.push(resolve));
+  } else {
+    activeOrderImports += 1;
+  }
+
+  try {
+    return await work();
+  } finally {
+    const nextWaiter = orderImportWaiters.shift();
+    if (nextWaiter) {
+      nextWaiter();
+    } else {
+      activeOrderImports = Math.max(0, activeOrderImports - 1);
+    }
+  }
+}
 
 const orderExtractionSchema = {
   type: "object",
@@ -280,11 +311,42 @@ async function extractOrderFromPdf(file: {
   }
 }
 
-function isValidOrderPdf(file: Express.Multer.File): boolean {
+function hasValidOrderPdfMetadata(file: Express.Multer.File): boolean {
   return (
     file.mimetype === "application/pdf" &&
-    file.originalname.toLowerCase().endsWith(".pdf") &&
+    file.originalname.toLowerCase().endsWith(".pdf")
+  );
+}
+
+function isValidOrderPdf(file: Express.Multer.File): boolean {
+  return (
+    hasValidOrderPdfMetadata(file) &&
     file.buffer.subarray(0, 5).toString("utf8") === "%PDF-"
+  );
+}
+
+async function hasValidBatchOrderPdfSignature(
+  file: Express.Multer.File,
+): Promise<boolean> {
+  if (!hasValidOrderPdfMetadata(file) || !file.path) return false;
+
+  const handle = await open(file.path, "r");
+  try {
+    const signature = Buffer.alloc(5);
+    const { bytesRead } = await handle.read(signature, 0, 5, 0);
+    return bytesRead === 5 && signature.toString("utf8") === "%PDF-";
+  } finally {
+    await handle.close();
+  }
+}
+
+async function cleanupBatchOrderPdfs(
+  files: Express.Multer.File[],
+): Promise<void> {
+  await Promise.allSettled(
+    files
+      .filter((file) => Boolean(file.path))
+      .map((file) => unlink(file.path)),
   );
 }
 
@@ -301,7 +363,8 @@ function uploadErrorMessage(
   if (
     isBatch &&
     uploadError instanceof multer.MulterError &&
-    uploadError.code === "LIMIT_FILE_COUNT"
+    (uploadError.code === "LIMIT_FILE_COUNT" ||
+      uploadError.code === "LIMIT_UNEXPECTED_FILE")
   ) {
     return `You can upload up to ${MAX_BATCH_ORDER_PDFS} PDFs at a time.`;
   }
@@ -423,14 +486,6 @@ router.post("/invoices/import-order", (req, res): void => {
       return;
     }
 
-    if (activeOrderImports >= ORDER_IMPORT_MAX_CONCURRENCY) {
-      res.status(429).json({
-        error:
-          "The AI importer is busy. Please wait for the current import to finish and try again.",
-      });
-      return;
-    }
-
     const clientKey = req.ip || req.socket.remoteAddress || "unknown";
     if (!consumeOrderImportAttempt(clientKey)) {
       res.status(429).json({
@@ -440,9 +495,10 @@ router.post("/invoices/import-order", (req, res): void => {
       return;
     }
 
-    activeOrderImports += 1;
     try {
-      res.json(await extractOrderFromPdf(file));
+      res.json(
+        await withOrderImportSlot(() => extractOrderFromPdf(file)),
+      );
     } catch (error) {
       req.log.error({ err: error }, "Order PDF extraction failed");
       if (error instanceof OrderPdfExtractionError) {
@@ -452,91 +508,137 @@ router.post("/invoices/import-order", (req, res): void => {
           error: "The PDF could not be analyzed right now. Please try again.",
         });
       }
-    } finally {
-      activeOrderImports = Math.max(0, activeOrderImports - 1);
     }
   });
 });
 
 // POST /invoices/import-orders — batch order import, one independent draft per PDF
 router.post("/invoices/import-orders", (req, res): void => {
+  const contentLength = Number(req.headers["content-length"] ?? 0);
+  if (
+    Number.isFinite(contentLength) &&
+    contentLength > MAX_BATCH_MULTIPART_BYTES
+  ) {
+    res.status(413).json({
+      error: "The combined PDF upload must be 200 MB or smaller.",
+    });
+    return;
+  }
+
+  if (activeBatchUploads >= MAX_CONCURRENT_BATCH_UPLOADS) {
+    res.status(429).json({
+      error:
+        "Two PDF batches are already being processed. Please try again shortly.",
+    });
+    return;
+  }
+
+  activeBatchUploads += 1;
   orderPdfsUpload.array("files", MAX_BATCH_ORDER_PDFS)(
     req,
     res,
     async (uploadError) => {
-      if (uploadError) {
-        const message = uploadErrorMessage(uploadError, true);
-        req.log.warn({ err: uploadError }, "Batch order PDF upload failed");
-        res.status(400).json({ error: message });
-        return;
-      }
-
       const files = (req.files ?? []) as Express.Multer.File[];
-      if (files.length === 0) {
-        res.status(400).json({ error: "Please select at least one PDF file." });
-        return;
-      }
-
-      const validFiles = files.filter(isValidOrderPdf);
-
-      if (activeOrderImports >= ORDER_IMPORT_MAX_CONCURRENCY) {
-        res.status(429).json({
-          error:
-            "The AI importer is busy. Please wait for the current import to finish and try again.",
-        });
-        return;
-      }
-
-      const clientKey = req.ip || req.socket.remoteAddress || "unknown";
-      if (
-        validFiles.length > 0 &&
-        !consumeOrderImportAttempts(clientKey, validFiles.length)
-      ) {
-        res.status(429).json({
-          error:
-            "Too many PDF imports were requested. Please wait a few minutes and try again.",
-        });
-        return;
-      }
-
-      activeOrderImports += 1;
       try {
-        const results = [];
-        for (const file of files) {
-          if (!isValidOrderPdf(file)) {
-            results.push({
-              fileName: file.originalname,
-              data: null,
-              error: "Only valid PDF files are supported.",
-            });
-            continue;
-          }
-
-          try {
-            results.push({
-              fileName: file.originalname,
-              data: await extractOrderFromPdf(file),
-              error: null,
-            });
-          } catch (error) {
-            req.log.warn(
-              { err: error, fileName: file.originalname },
-              "Batch order PDF extraction failed",
-            );
-            results.push({
-              fileName: file.originalname,
-              data: null,
-              error:
-                error instanceof OrderPdfExtractionError
-                  ? error.message
-                  : "The PDF could not be analyzed right now. Please try again.",
-            });
-          }
+        if (uploadError) {
+          const message = uploadErrorMessage(uploadError, true);
+          req.log.warn({ err: uploadError }, "Batch order PDF upload failed");
+          res.status(400).json({ error: message });
+          return;
         }
+
+        if (files.length === 0) {
+          res.status(400).json({ error: "Please select at least one PDF file." });
+          return;
+        }
+
+        const combinedSize = files.reduce((total, file) => total + file.size, 0);
+        if (combinedSize > MAX_BATCH_ORDER_PDF_BYTES) {
+          res.status(413).json({
+            error: "The combined PDF upload must be 200 MB or smaller.",
+          });
+          return;
+        }
+
+        const candidateFiles = files.filter(hasValidOrderPdfMetadata);
+        const clientKey = req.ip || req.socket.remoteAddress || "unknown";
+        if (
+          candidateFiles.length > 0 &&
+          !consumeOrderImportAttempts(clientKey, candidateFiles.length)
+        ) {
+          res.status(429).json({
+            error:
+              "Too many PDF imports were requested. Please wait a few minutes and try again.",
+          });
+          return;
+        }
+
+        const results = new Array(files.length);
+        let nextFileIndex = 0;
+        const processNextFile = async () => {
+          while (true) {
+            const index = nextFileIndex++;
+            if (index >= files.length) return;
+
+            const file = files[index];
+            let hasValidSignature = false;
+            try {
+              hasValidSignature = await hasValidBatchOrderPdfSignature(file);
+            } catch (error) {
+              req.log.warn(
+                { err: error, fileName: file.originalname },
+                "Batch order PDF validation failed",
+              );
+            }
+
+            if (!hasValidSignature) {
+              results[index] = {
+                fileName: file.originalname,
+                data: null,
+                error: "Only valid PDF files are supported.",
+              };
+              continue;
+            }
+
+            results[index] = await withOrderImportSlot(async () => {
+              try {
+                return {
+                  fileName: file.originalname,
+                  data: await extractOrderFromPdf({
+                    originalname: file.originalname,
+                    buffer: await readFile(file.path),
+                  }),
+                  error: null,
+                };
+              } catch (error) {
+                req.log.warn(
+                  { err: error, fileName: file.originalname },
+                  "Batch order PDF extraction failed",
+                );
+                return {
+                  fileName: file.originalname,
+                  data: null,
+                  error:
+                    error instanceof OrderPdfExtractionError
+                      ? error.message
+                      : "The PDF could not be analyzed right now. Please try again.",
+                };
+              }
+            });
+          }
+        };
+
+        await Promise.all(
+          Array.from(
+            { length: Math.min(ORDER_IMPORT_MAX_CONCURRENCY, files.length) },
+            () => processNextFile(),
+          ),
+        );
 
         res.json({ results });
       } finally {
-        activeOrderImports = Math.max(0, activeOrderImports - 1);
+        activeBatchUploads = Math.max(0, activeBatchUploads - 1);
+        await cleanupBatchOrderPdfs(files);
       }
     },
   );
