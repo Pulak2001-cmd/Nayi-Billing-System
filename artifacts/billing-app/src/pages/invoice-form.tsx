@@ -84,7 +84,7 @@ export default function InvoiceForm() {
   const [buyerOrderNo, setBuyerOrderNo] = useState('');
   const [buyerOrderDate, setBuyerOrderDate] = useState('');
   const [purpose, setPurpose] = useState('');
-  const [termsOfDelivery, setTermsOfDelivery] = useState('');
+  const [termsOfDelivery, setTermsOfDelivery] = useState('Service + Packet Delivery');
   const [modeOfPayment, setModeOfPayment] = useState('A/C Payee');
 
   const [items, setItems] = useState<InvoiceFormItem[]>([
@@ -107,10 +107,6 @@ export default function InvoiceForm() {
   };
 
   const applyImportedOrder = (data: OrderPdfImportResponse, fileName: string) => {
-    setConsigneeName(data.consigneeName ?? '');
-    setConsigneeAddress(data.consigneeAddress ?? '');
-    setConsigneeState(data.consigneeState ?? '');
-    setConsigneePin(data.consigneePin ?? '');
     setBuyerName(data.buyerName ?? '');
     setBuyerAddress(data.buyerAddress ?? '');
     setBuyerState(data.buyerState ?? '');
@@ -118,8 +114,8 @@ export default function InvoiceForm() {
     setBuyerOrderNo(data.buyerOrderNo ?? '');
     setBuyerOrderDate(data.buyerOrderDate ?? '');
     setPurpose(data.purpose ?? '');
-    setTermsOfDelivery(data.termsOfDelivery ?? '');
-    setModeOfPayment(data.modeOfPayment ?? '');
+    setTermsOfDelivery('Service + Packet Delivery');
+    setModeOfPayment('A/C Payee');
 
     setItems(
       data.items.map((item, index) => ({
@@ -338,8 +334,8 @@ export default function InvoiceForm() {
                     data-testid="input-order-pdf"
                   />
                   <p className="text-xs text-muted-foreground">
-                    PDF only, maximum 10 MB. Your invoice number and invoice date
-                    will not be replaced.
+                    PDF only, maximum 10 MB. Consignee, invoice number, and invoice
+                    date stay as configured in this app.
                   </p>
                 </div>
                 <Button
