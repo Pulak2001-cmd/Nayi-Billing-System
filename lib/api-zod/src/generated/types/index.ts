@@ -15,3 +15,6 @@ export * from './invoiceItemInput';
 export * from './invoiceStats';
 export * from './invoiceUpdate';
 export * from './nextInvoiceNumber';
+export * from './orderPdfImportInput';
+export * from './orderPdfImportItem';
+export * from './orderPdfImportResponse';

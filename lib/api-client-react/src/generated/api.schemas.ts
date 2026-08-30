@@ -34,6 +34,54 @@ export interface InvoiceItemInput {
   rate: number;
 }
 
+export interface OrderPdfImportInput {
+  /** A single order-copy PDF submitted as multipart form data, up to 10 MB */
+  file: string;
+}
+
+export interface OrderPdfImportItem {
+  description: string;
+  /** @nullable */
+  hsnSac: string | null;
+  /** @nullable */
+  quantity: number | null;
+  /** @nullable */
+  unit: string | null;
+  /** @nullable */
+  rate: number | null;
+}
+
+export interface OrderPdfImportResponse {
+  /** @nullable */
+  consigneeName: string | null;
+  /** @nullable */
+  consigneeAddress: string | null;
+  /** @nullable */
+  consigneeState: string | null;
+  /** @nullable */
+  consigneePin: string | null;
+  /** @nullable */
+  buyerName: string | null;
+  /** @nullable */
+  buyerAddress: string | null;
+  /** @nullable */
+  buyerState: string | null;
+  /** @nullable */
+  buyerPin: string | null;
+  /** @nullable */
+  buyerOrderNo: string | null;
+  /** @nullable */
+  buyerOrderDate: string | null;
+  /** @nullable */
+  purpose: string | null;
+  /** @nullable */
+  termsOfDelivery: string | null;
+  /** @nullable */
+  modeOfPayment: string | null;
+  items: OrderPdfImportItem[];
+  warnings: string[];
+}
+
 export interface Invoice {
   id: number;
   invoiceNumber: string;

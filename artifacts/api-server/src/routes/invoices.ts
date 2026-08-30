@@ -1,8 +1,11 @@
 import { Router, type IRouter } from "express";
 import { eq, desc, sql } from "drizzle-orm";
+import multer from "multer";
+import OpenAI from "openai";
 import { db, invoicesTable, invoiceItemsTable } from "@workspace/db";
 import {
   CreateInvoiceBody,
+  ImportOrderFromPdfResponse,
   UpdateInvoiceBody,
   GetInvoiceParams,
   UpdateInvoiceParams,
@@ -10,6 +13,132 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
+const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
+const orderPdfUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_ORDER_PDF_SIZE, files: 1 },
+});
+
+const orderExtractionSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    consigneeName: { type: ["string", "null"] },
+    consigneeAddress: { type: ["string", "null"] },
+    consigneeState: { type: ["string", "null"] },
+    consigneePin: { type: ["string", "null"] },
+    buyerName: { type: ["string", "null"] },
+    buyerAddress: { type: ["string", "null"] },
+    buyerState: { type: ["string", "null"] },
+    buyerPin: { type: ["string", "null"] },
+    buyerOrderNo: { type: ["string", "null"] },
+    buyerOrderDate: { type: ["string", "null"] },
+    purpose: { type: ["string", "null"] },
+    termsOfDelivery: { type: ["string", "null"] },
+    modeOfPayment: { type: ["string", "null"] },
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          description: { type: "string" },
+          hsnSac: { type: ["string", "null"] },
+          quantity: { type: ["number", "null"] },
+          unit: { type: ["string", "null"] },
+          rate: { type: ["number", "null"] },
+        },
+        required: ["description", "hsnSac", "quantity", "unit", "rate"],
+      },
+    },
+    warnings: { type: "array", items: { type: "string" } },
+  },
+  required: [
+    "consigneeName",
+    "consigneeAddress",
+    "consigneeState",
+    "consigneePin",
+    "buyerName",
+    "buyerAddress",
+    "buyerState",
+    "buyerPin",
+    "buyerOrderNo",
+    "buyerOrderDate",
+    "purpose",
+    "termsOfDelivery",
+    "modeOfPayment",
+    "items",
+    "warnings",
+  ],
+} as const;
+
+function getOpenAIClient(): OpenAI {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    throw new Error("OPENAI_API_KEY is not configured");
+  }
+  return new OpenAI({ apiKey });
+}
+
+function nullableText(value: string | null): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function normalizeOrderExtraction(
+  data: ReturnType<typeof ImportOrderFromPdfResponse.parse>,
+) {
+  const warnings = [...data.warnings];
+  const items = data.items
+    .map((item) => ({
+      description: item.description.trim(),
+      hsnSac: nullableText(item.hsnSac),
+      quantity:
+        typeof item.quantity === "number" && Number.isFinite(item.quantity)
+          ? item.quantity
+          : null,
+      unit: nullableText(item.unit),
+      rate:
+        typeof item.rate === "number" && Number.isFinite(item.rate)
+          ? item.rate
+          : null,
+    }))
+    .filter((item) => item.description.length > 0);
+
+  if (items.length === 0) {
+    throw new Error("No line items were found in the order PDF");
+  }
+
+  if (
+    items.some(
+      (item) =>
+        item.quantity === null || item.rate === null || item.unit === null,
+    )
+  ) {
+    warnings.push(
+      "One or more line items are missing quantity, unit, or rate. Please verify them before creating the invoice.",
+    );
+  }
+
+  return {
+    ...data,
+    consigneeName: nullableText(data.consigneeName),
+    consigneeAddress: nullableText(data.consigneeAddress),
+    consigneeState: nullableText(data.consigneeState),
+    consigneePin: nullableText(data.consigneePin),
+    buyerName: nullableText(data.buyerName),
+    buyerAddress: nullableText(data.buyerAddress),
+    buyerState: nullableText(data.buyerState),
+    buyerPin: nullableText(data.buyerPin),
+    buyerOrderNo: nullableText(data.buyerOrderNo),
+    buyerOrderDate: nullableText(data.buyerOrderDate),
+    purpose: nullableText(data.purpose),
+    termsOfDelivery: nullableText(data.termsOfDelivery),
+    modeOfPayment: nullableText(data.modeOfPayment),
+    items,
+    warnings: [...new Set(warnings.filter(Boolean))],
+  };
+}
 
 // Helper: convert number to Indian words
 function numberToWords(num: number): string {
@@ -69,6 +198,135 @@ async function getInvoiceWithItems(id: number) {
   });
   return invoice ? normalizeInvoice(invoice) : null;
 }
+
+// POST /invoices/import-order — must be before /invoices/:id
+router.post("/invoices/import-order", (req, res): void => {
+  orderPdfUpload.single("file")(req, res, async (uploadError) => {
+    if (uploadError) {
+      const message =
+        uploadError instanceof multer.MulterError &&
+        uploadError.code === "LIMIT_FILE_SIZE"
+          ? "The PDF is too large. Please upload a file smaller than 10 MB."
+          : "The PDF upload could not be processed.";
+      req.log.warn({ err: uploadError }, "Order PDF upload failed");
+      res.status(400).json({ error: message });
+      return;
+    }
+
+    const file = req.file;
+    if (!file) {
+      res.status(400).json({ error: "Please select a PDF file to upload." });
+      return;
+    }
+
+    const hasPdfExtension = file.originalname.toLowerCase().endsWith(".pdf");
+    const hasPdfSignature =
+      file.buffer.subarray(0, 5).toString("utf8") === "%PDF-";
+    if (
+      file.mimetype !== "application/pdf" ||
+      !hasPdfExtension ||
+      !hasPdfSignature
+    ) {
+      res.status(400).json({ error: "Only valid PDF files are supported." });
+      return;
+    }
+
+    try {
+      const openai = getOpenAIClient();
+      const response = await openai.responses.create({
+        model: "gpt-5-mini",
+        input: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "input_file",
+                filename: file.originalname,
+                file_data: `data:application/pdf;base64,${file.buffer.toString("base64")}`,
+              },
+              {
+                type: "input_text",
+                text: [
+                  "Extract invoice-ready data from this purchase order or order copy for Naye Haveli.",
+                  "Use only information explicitly present in the document. Never guess names, addresses, codes, quantities, rates, or dates.",
+                  "Return null for missing scalar fields and add a concise warning for each important missing or ambiguous value.",
+                  "Keep dates in the wording used by the source document when possible.",
+                  "For consignee, use the delivery/ship-to party. For buyer, use the bill-to/customer/ordering party.",
+                  "For purpose, capture the event, service, supply description, or stated reason for the order.",
+                  "For every ordered line, extract description, HSN/SAC, quantity, unit, and rate. Do not calculate or invent a rate from a total unless the unit rate is explicit.",
+                  "Do not include taxes, subtotals, freight, or grand totals as line items.",
+                  "If a field is unreadable or uncertain, return null and mention it in warnings.",
+                ].join("\n"),
+              },
+            ],
+          },
+        ],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "order_pdf_invoice_extraction",
+            strict: true,
+            schema: orderExtractionSchema,
+          },
+        },
+      });
+
+      if (!response.output_text?.trim()) {
+        res.status(422).json({
+          error:
+            "No readable order data was found in this PDF. Please try a clearer copy or enter the invoice manually.",
+        });
+        return;
+      }
+
+      let modelOutput: unknown;
+      try {
+        modelOutput = JSON.parse(response.output_text);
+      } catch {
+        req.log.warn("OpenAI returned non-JSON order extraction output");
+        res.status(422).json({
+          error:
+            "The order could not be converted into invoice fields. Please try again.",
+        });
+        return;
+      }
+
+      const parsed = ImportOrderFromPdfResponse.safeParse(modelOutput);
+      if (!parsed.success) {
+        req.log.warn(
+          { errors: parsed.error.message },
+          "OpenAI returned invalid order extraction data",
+        );
+        res.status(422).json({
+          error:
+            "The extracted order data was incomplete. Please try again or enter it manually.",
+        });
+        return;
+      }
+
+      try {
+        res.json(normalizeOrderExtraction(parsed.data));
+      } catch (normalizationError) {
+        req.log.info(
+          { err: normalizationError },
+          "No invoice line items found in order PDF",
+        );
+        res.status(422).json({
+          error:
+            "No invoice line items were found in this PDF. Please try another file or enter the items manually.",
+        });
+      }
+    } catch (error) {
+      req.log.error({ err: error }, "Order PDF extraction failed");
+      const message =
+        error instanceof Error &&
+        error.message === "OPENAI_API_KEY is not configured"
+          ? "OpenAI is not configured for this app."
+          : "The PDF could not be analyzed right now. Please try again.";
+      res.status(502).json({ error: message });
+    }
+  });
+});
 
 // Helper: current financial year string e.g. "2025-2026"
 function currentFinancialYear(): string {

@@ -116,6 +116,38 @@ export const CreateInvoiceResponse = zod.object({
 
 
 /**
+ * @summary Extract invoice data from an order PDF
+ */
+export const ImportOrderFromPdfBody = zod.object({
+  "file": zod.string().describe('A single order-copy PDF submitted as multipart form data, up to 10 MB')
+})
+
+export const ImportOrderFromPdfResponse = zod.object({
+  "consigneeName": zod.string().nullable(),
+  "consigneeAddress": zod.string().nullable(),
+  "consigneeState": zod.string().nullable(),
+  "consigneePin": zod.string().nullable(),
+  "buyerName": zod.string().nullable(),
+  "buyerAddress": zod.string().nullable(),
+  "buyerState": zod.string().nullable(),
+  "buyerPin": zod.string().nullable(),
+  "buyerOrderNo": zod.string().nullable(),
+  "buyerOrderDate": zod.string().nullable(),
+  "purpose": zod.string().nullable(),
+  "termsOfDelivery": zod.string().nullable(),
+  "modeOfPayment": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "description": zod.string(),
+  "hsnSac": zod.string().nullable(),
+  "quantity": zod.number().nullable(),
+  "unit": zod.string().nullable(),
+  "rate": zod.number().nullable()
+})),
+  "warnings": zod.array(zod.string())
+})
+
+
+/**
  * @summary Get the next auto-incremented invoice number
  */
 export const GetNextInvoiceNumberResponse = zod.object({

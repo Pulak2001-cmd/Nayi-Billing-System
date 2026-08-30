@@ -65,6 +65,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /invoices/import-order:
+    post:
+      operationId: importOrderFromPdf
+      tags: [invoices]
+      summary: Extract invoice data from an order PDF
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/OrderPdfImportInput"
+      responses:
+        "200":
+          description: Extracted order data for review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPdfImportResponse"
+        "400":
+          description: Invalid or unreadable PDF
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: The PDF could not be converted into invoice data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /invoices/next-number:
     get:
       operationId: getNextInvoiceNumber
@@ -229,6 +260,89 @@ components:
         - quantity
         - unit
         - rate
+
+    OrderPdfImportInput:
+      type: object
+      properties:
+        file:
+          type: string
+          description: A single order-copy PDF submitted as multipart form data, up to 10 MB
+      required:
+        - file
+
+    OrderPdfImportItem:
+      type: object
+      properties:
+        description:
+          type: string
+        hsnSac:
+          type: ["string", "null"]
+        quantity:
+          type: ["number", "null"]
+        unit:
+          type: ["string", "null"]
+        rate:
+          type: ["number", "null"]
+      required:
+        - description
+        - hsnSac
+        - quantity
+        - unit
+        - rate
+
+    OrderPdfImportResponse:
+      type: object
+      properties:
+        consigneeName:
+          type: ["string", "null"]
+        consigneeAddress:
+          type: ["string", "null"]
+        consigneeState:
+          type: ["string", "null"]
+        consigneePin:
+          type: ["string", "null"]
+        buyerName:
+          type: ["string", "null"]
+        buyerAddress:
+          type: ["string", "null"]
+        buyerState:
+          type: ["string", "null"]
+        buyerPin:
+          type: ["string", "null"]
+        buyerOrderNo:
+          type: ["string", "null"]
+        buyerOrderDate:
+          type: ["string", "null"]
+        purpose:
+          type: ["string", "null"]
+        termsOfDelivery:
+          type: ["string", "null"]
+        modeOfPayment:
+          type: ["string", "null"]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderPdfImportItem"
+        warnings:
+          type: array
+          items:
+            type: string
+      required:
+        - consigneeName
+        - consigneeAddress
+        - consigneeState
+        - consigneePin
+        - buyerName
+        - buyerAddress
+        - buyerState
+        - buyerPin
+        - buyerOrderNo
+        - buyerOrderDate
+        - purpose
+        - termsOfDelivery
+        - modeOfPayment
+        - items
+        - warnings
 
     Invoice:
       type: object
