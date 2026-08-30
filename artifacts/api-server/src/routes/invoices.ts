@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, desc, sql } from "drizzle-orm";
 import multer from "multer";
-import OpenAI from "openai";
+import { openai } from "@workspace/integrations-openai-ai-server";
 import { db, invoicesTable, invoiceItemsTable } from "@workspace/db";
 import {
   CreateInvoiceBody,
@@ -14,9 +14,19 @@ import {
 
 const router: IRouter = Router();
 const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
+const ORDER_IMPORT_WINDOW_MS = 10 * 60 * 1000;
+const ORDER_IMPORT_LIMIT = 5;
+const ORDER_IMPORT_MAX_CONCURRENCY = 2;
+const orderImportAttempts = new Map<string, number[]>();
+let activeOrderImports = 0;
 const orderPdfUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_ORDER_PDF_SIZE, files: 1 },
+  limits: {
+    fileSize: MAX_ORDER_PDF_SIZE,
+    files: 1,
+    fields: 1,
+    parts: 2,
+  },
 });
 
 const orderExtractionSchema = {
@@ -72,17 +82,38 @@ const orderExtractionSchema = {
   ],
 } as const;
 
-function getOpenAIClient(): OpenAI {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new Error("OPENAI_API_KEY is not configured");
-  }
-  return new OpenAI({ apiKey });
-}
-
 function nullableText(value: string | null): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
+}
+
+function consumeOrderImportAttempt(clientKey: string): boolean {
+  const now = Date.now();
+  const recentAttempts = (orderImportAttempts.get(clientKey) ?? []).filter(
+    (timestamp) => now - timestamp < ORDER_IMPORT_WINDOW_MS,
+  );
+
+  if (recentAttempts.length >= ORDER_IMPORT_LIMIT) {
+    orderImportAttempts.set(clientKey, recentAttempts);
+    return false;
+  }
+
+  recentAttempts.push(now);
+  orderImportAttempts.set(clientKey, recentAttempts);
+
+  if (orderImportAttempts.size > 1_000) {
+    for (const [key, attempts] of orderImportAttempts) {
+      if (
+        attempts.every(
+          (timestamp) => now - timestamp >= ORDER_IMPORT_WINDOW_MS,
+        )
+      ) {
+        orderImportAttempts.delete(key);
+      }
+    }
+  }
+
+  return true;
 }
 
 function normalizeOrderExtraction(
@@ -231,8 +262,25 @@ router.post("/invoices/import-order", (req, res): void => {
       return;
     }
 
+    if (activeOrderImports >= ORDER_IMPORT_MAX_CONCURRENCY) {
+      res.status(429).json({
+        error:
+          "The AI importer is busy. Please wait for the current import to finish and try again.",
+      });
+      return;
+    }
+
+    const clientKey = req.ip || req.socket.remoteAddress || "unknown";
+    if (!consumeOrderImportAttempt(clientKey)) {
+      res.status(429).json({
+        error:
+          "Too many PDF imports were requested. Please wait a few minutes and try again.",
+      });
+      return;
+    }
+
+    activeOrderImports += 1;
     try {
-      const openai = getOpenAIClient();
       const response = await openai.responses.create({
         model: "gpt-5-mini",
         input: [
@@ -318,12 +366,11 @@ router.post("/invoices/import-order", (req, res): void => {
       }
     } catch (error) {
       req.log.error({ err: error }, "Order PDF extraction failed");
-      const message =
-        error instanceof Error &&
-        error.message === "OPENAI_API_KEY is not configured"
-          ? "OpenAI is not configured for this app."
-          : "The PDF could not be analyzed right now. Please try again.";
-      res.status(502).json({ error: message });
+      res.status(502).json({
+        error: "The PDF could not be analyzed right now. Please try again.",
+      });
+    } finally {
+      activeOrderImports = Math.max(0, activeOrderImports - 1);
     }
   });
 });

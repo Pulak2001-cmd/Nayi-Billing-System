@@ -95,6 +95,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many PDF imports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /invoices/next-number:
     get:
@@ -266,7 +272,8 @@ components:
       properties:
         file:
           type: string
-          description: A single order-copy PDF submitted as multipart form data, up to 10 MB
+          format: binary
+          description: A single order-copy PDF, up to 10 MB
       required:
         - file
 

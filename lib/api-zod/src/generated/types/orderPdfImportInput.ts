@@ -7,6 +7,6 @@
  */
 
 export interface OrderPdfImportInput {
-  /** A single order-copy PDF submitted as multipart form data, up to 10 MB */
-  file: string;
+  /** A single order-copy PDF, up to 10 MB */
+  file: Blob;
 }

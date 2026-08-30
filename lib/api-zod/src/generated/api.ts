@@ -119,7 +119,7 @@ export const CreateInvoiceResponse = zod.object({
  * @summary Extract invoice data from an order PDF
  */
 export const ImportOrderFromPdfBody = zod.object({
-  "file": zod.string().describe('A single order-copy PDF submitted as multipart form data, up to 10 MB')
+  "file": zod.instanceof(File).describe('A single order-copy PDF, up to 10 MB')
 })
 
 export const ImportOrderFromPdfResponse = zod.object({

@@ -1,24 +1,44 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCreateInvoice, useGetNextInvoiceNumber, getListInvoicesQueryKey, getGetInvoiceStatsQueryKey } from '@workspace/api-client-react';
-import type { InvoiceItemInput } from '@workspace/api-client-react';
+import {
+  useCreateInvoice,
+  useGetNextInvoiceNumber,
+  useImportOrderFromPdf,
+  getListInvoicesQueryKey,
+  getGetInvoiceStatsQueryKey,
+} from '@workspace/api-client-react';
+import type {
+  InvoiceItemInput,
+  OrderPdfImportResponse,
+} from '@workspace/api-client-react';
 import { Layout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Trash2, ArrowLeft } from 'lucide-react';
+import {
+  Plus,
+  Trash2,
+  ArrowLeft,
+  FileUp,
+  Loader2,
+  CircleCheck,
+  TriangleAlert,
+} from 'lucide-react';
 import { Link } from 'wouter';
+
+const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
 
 interface InvoiceFormItem {
   id: string;
   description: string;
   hsnSac: string;
-  quantity: number;
+  quantity: number | '';
   unit: string;
-  rate: number;
+  rate: number | '';
 }
 
 // Format today's date as "1ST JULY 2026" style
@@ -40,7 +60,11 @@ export default function InvoiceForm() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const createInvoice = useCreateInvoice();
+  const importOrder = useImportOrderFromPdf();
   const { data: nextNumberData } = useGetNextInvoiceNumber();
+  const [orderPdf, setOrderPdf] = useState<File | null>(null);
+  const [importedFileName, setImportedFileName] = useState('');
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
 
   const [invoiceNumber, setInvoiceNumber] = useState('');
 
@@ -82,7 +106,113 @@ export default function InvoiceForm() {
     setItems(items.map((item) => item.id === id ? { ...item, [field]: value } : item));
   };
 
-  const totalAmount = items.reduce((sum, item) => sum + item.quantity * item.rate, 0);
+  const applyImportedOrder = (data: OrderPdfImportResponse, fileName: string) => {
+    setConsigneeName(data.consigneeName ?? '');
+    setConsigneeAddress(data.consigneeAddress ?? '');
+    setConsigneeState(data.consigneeState ?? '');
+    setConsigneePin(data.consigneePin ?? '');
+    setBuyerName(data.buyerName ?? '');
+    setBuyerAddress(data.buyerAddress ?? '');
+    setBuyerState(data.buyerState ?? '');
+    setBuyerPin(data.buyerPin ?? '');
+    setBuyerOrderNo(data.buyerOrderNo ?? '');
+    setBuyerOrderDate(data.buyerOrderDate ?? '');
+    setPurpose(data.purpose ?? '');
+    setTermsOfDelivery(data.termsOfDelivery ?? '');
+    setModeOfPayment(data.modeOfPayment ?? '');
+
+    setItems(
+      data.items.map((item, index) => ({
+        id: `imported-${Date.now()}-${index}`,
+        description: item.description,
+        hsnSac: item.hsnSac ?? '',
+        quantity: item.quantity ?? '',
+        unit: item.unit ?? '',
+        rate: item.rate ?? '',
+      })),
+    );
+    setImportedFileName(fileName);
+    setImportWarnings(data.warnings);
+  };
+
+  const handleOrderPdfChange = (file: File | null) => {
+    setImportedFileName('');
+    setImportWarnings([]);
+
+    if (!file) {
+      setOrderPdf(null);
+      return;
+    }
+
+    if (
+      file.type !== 'application/pdf' ||
+      !file.name.toLowerCase().endsWith('.pdf')
+    ) {
+      setOrderPdf(null);
+      toast({
+        title: 'Invalid file',
+        description: 'Please select a PDF order copy.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (file.size > MAX_ORDER_PDF_SIZE) {
+      setOrderPdf(null);
+      toast({
+        title: 'PDF is too large',
+        description: 'Please select a PDF smaller than 10 MB.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setOrderPdf(file);
+  };
+
+  const handleImportOrder = () => {
+    if (!orderPdf) {
+      toast({
+        title: 'Select an order PDF',
+        description: 'Choose a PDF file before starting the AI import.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const fileName = orderPdf.name;
+    importOrder.mutate(
+      { data: { file: orderPdf } },
+      {
+        onSuccess: (data) => {
+          applyImportedOrder(data, fileName);
+          toast({
+            title: 'Order imported',
+            description: 'Review the extracted details before creating the invoice.',
+          });
+        },
+        onError: (error) => {
+          const errorData =
+            typeof error === 'object' && error !== null && 'data' in error
+              ? (error as { data?: { error?: string } }).data
+              : undefined;
+          toast({
+            title: 'Import failed',
+            description:
+              errorData?.error ||
+              error.message ||
+              'The PDF could not be analyzed. Please try again.',
+            variant: 'destructive',
+          });
+        },
+      },
+    );
+  };
+
+  const totalAmount = items.reduce(
+    (sum, item) => sum + Number(item.quantity) * Number(item.rate),
+    0,
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,12 +227,32 @@ export default function InvoiceForm() {
       return;
     }
 
+    if (
+      items.some(
+        (item) =>
+          item.quantity === '' ||
+          !Number.isFinite(item.quantity) ||
+          item.quantity <= 0 ||
+          !item.unit.trim() ||
+          item.rate === '' ||
+          !Number.isFinite(item.rate) ||
+          item.rate < 0,
+      )
+    ) {
+      toast({
+        title: 'Check imported items',
+        description: 'Every item needs a quantity, unit, and rate before the invoice can be created.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     const invoiceItems: InvoiceItemInput[] = items.map((item) => ({
       description: item.description,
       hsnSac: item.hsnSac || null,
-      quantity: item.quantity,
+      quantity: Number(item.quantity),
       unit: item.unit,
-      rate: item.rate,
+      rate: Number(item.rate),
     }));
 
     createInvoice.mutate(
@@ -162,6 +312,85 @@ export default function InvoiceForm() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          <Card className="border-primary/30 bg-primary/5 overflow-hidden">
+            <CardHeader className="pb-4">
+              <CardTitle className="text-xl font-serif flex items-center gap-2">
+                <FileUp className="w-5 h-5 text-primary" />
+                Import Order Copy with AI
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Upload a purchase order or order-copy PDF. AI will fill this form,
+                but you will review and create the invoice yourself.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-col md:flex-row md:items-end gap-3">
+                <div className="flex-1 space-y-2">
+                  <Label htmlFor="orderPdf">Order PDF</Label>
+                  <Input
+                    id="orderPdf"
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    disabled={importOrder.isPending}
+                    onChange={(event) =>
+                      handleOrderPdfChange(event.target.files?.[0] ?? null)
+                    }
+                    data-testid="input-order-pdf"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    PDF only, maximum 10 MB. Your invoice number and invoice date
+                    will not be replaced.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  onClick={handleImportOrder}
+                  disabled={!orderPdf || importOrder.isPending}
+                  data-testid="button-import-order"
+                >
+                  {importOrder.isPending ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Reading PDF...
+                    </>
+                  ) : (
+                    <>
+                      <FileUp className="w-4 h-4 mr-2" />
+                      Extract Order Details
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {importedFileName && (
+                <Alert className="border-emerald-600/30 bg-emerald-50 text-emerald-950">
+                  <CircleCheck className="h-4 w-4 text-emerald-700" />
+                  <AlertTitle>Order details added to the form</AlertTitle>
+                  <AlertDescription>
+                    <p>
+                      Imported from <strong>{importedFileName}</strong>. Please
+                      check every field and line item before creating the invoice.
+                    </p>
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {importWarnings.length > 0 && (
+                <Alert className="border-amber-500/40 bg-amber-50 text-amber-950">
+                  <TriangleAlert className="h-4 w-4 text-amber-700" />
+                  <AlertTitle>Needs your review</AlertTitle>
+                  <AlertDescription>
+                    <ul className="list-disc pl-5 space-y-1">
+                      {importWarnings.map((warning, index) => (
+                        <li key={`${warning}-${index}`}>{warning}</li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Invoice Details */}
           <Card className="border-card-border bg-card">
             <CardHeader>
@@ -345,7 +574,21 @@ export default function InvoiceForm() {
                       </div>
                       <div>
                         <Label htmlFor={`qty-${item.id}`}>Quantity</Label>
-                        <Input id={`qty-${item.id}`} type="number" min="0" step="0.01" value={item.quantity} onChange={(e) => updateItem(item.id, 'quantity', Number(e.target.value))} data-testid={`input-item-quantity-${index}`} />
+                        <Input
+                          id={`qty-${item.id}`}
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.quantity}
+                          onChange={(e) =>
+                            updateItem(
+                              item.id,
+                              'quantity',
+                              e.target.value === '' ? '' : Number(e.target.value),
+                            )
+                          }
+                          data-testid={`input-item-quantity-${index}`}
+                        />
                       </div>
                       <div>
                         <Label htmlFor={`unit-${item.id}`}>Unit</Label>
@@ -353,13 +596,27 @@ export default function InvoiceForm() {
                       </div>
                       <div>
                         <Label htmlFor={`rate-${item.id}`}>Rate (₹)</Label>
-                        <Input id={`rate-${item.id}`} type="number" min="0" step="0.01" value={item.rate} onChange={(e) => updateItem(item.id, 'rate', Number(e.target.value))} data-testid={`input-item-rate-${index}`} />
+                        <Input
+                          id={`rate-${item.id}`}
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.rate}
+                          onChange={(e) =>
+                            updateItem(
+                              item.id,
+                              'rate',
+                              e.target.value === '' ? '' : Number(e.target.value),
+                            )
+                          }
+                          data-testid={`input-item-rate-${index}`}
+                        />
                       </div>
                     </div>
                     <div className="text-right">
                       <span className="text-sm text-muted-foreground">Amount: </span>
                       <span className="font-semibold text-lg">
-                        ₹{(item.quantity * item.rate).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        ₹{(Number(item.quantity) * Number(item.rate)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
                   </div>
