@@ -22,6 +22,7 @@ export const HealthCheckResponse = zod.object({
  */
 export const ListInvoicesResponseItem = zod.object({
   "id": zod.number(),
+  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -58,6 +59,7 @@ export const ListInvoicesResponse = zod.array(ListInvoicesResponseItem)
  * @summary Create a new invoice
  */
 export const CreateInvoiceBody = zod.object({
+  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullish(),
@@ -84,6 +86,7 @@ export const CreateInvoiceBody = zod.object({
 
 export const CreateInvoiceResponse = zod.object({
   "id": zod.number(),
+  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -192,6 +195,10 @@ export const ImportOrdersFromPdfsResponse = zod.object({
 /**
  * @summary Get the next auto-incremented invoice number
  */
+export const GetNextInvoiceNumberQueryParams = zod.object({
+  "organization": zod.enum(['naye_haveli', 'arindam_mondal']).optional()
+})
+
 export const GetNextInvoiceNumberResponse = zod.object({
   "invoiceNumber": zod.string()
 })
@@ -207,6 +214,7 @@ export const GetInvoiceStatsResponse = zod.object({
   "thisMonthRevenue": zod.number(),
   "recentInvoices": zod.array(zod.object({
   "id": zod.number(),
+  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -248,6 +256,7 @@ export const GetInvoiceParams = zod.object({
 
 export const GetInvoiceResponse = zod.object({
   "id": zod.number(),
+  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -287,6 +296,7 @@ export const UpdateInvoiceParams = zod.object({
 })
 
 export const UpdateInvoiceBody = zod.object({
+  "organization": zod.enum(['naye_haveli', 'arindam_mondal']).optional(),
   "invoiceNumber": zod.string().optional(),
   "dated": zod.string().optional(),
   "consigneeName": zod.string().nullish(),
@@ -313,6 +323,7 @@ export const UpdateInvoiceBody = zod.object({
 
 export const UpdateInvoiceResponse = zod.object({
   "id": zod.number(),
+  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),

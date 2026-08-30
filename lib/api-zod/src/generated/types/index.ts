@@ -7,11 +7,13 @@
  */
 
 export * from './errorResponse';
+export * from './getNextInvoiceNumberParams';
 export * from './healthStatus';
 export * from './invoice';
 export * from './invoiceInput';
 export * from './invoiceItem';
 export * from './invoiceItemInput';
+export * from './invoiceOrganization';
 export * from './invoiceStats';
 export * from './invoiceUpdate';
 export * from './nextInvoiceNumber';

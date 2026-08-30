@@ -6,8 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { InvoiceItemInput } from './invoiceItemInput';
+import type { InvoiceOrganization } from './invoiceOrganization';
 
 export interface InvoiceUpdate {
+  organization?: InvoiceOrganization;
   invoiceNumber?: string;
   dated?: string;
   /** @nullable */

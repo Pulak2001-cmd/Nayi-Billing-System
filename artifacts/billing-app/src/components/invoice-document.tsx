@@ -1,8 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Invoice } from '@workspace/api-client-react';
 import { numberToIndianWords } from '@/lib/number-to-words';
-import logoImg from '@/assets/logo.png';
 import signatureImg from '@/assets/signature.png';
+import { getInvoiceOrganization } from '@/lib/invoice-organizations';
 
 interface InvoiceDocumentProps {
   invoice: Invoice;
@@ -15,11 +15,13 @@ export function InvoiceDocument({
   id = 'invoice-content',
   className,
 }: InvoiceDocumentProps) {
-  const gold = '#b8860b';
-  const green = '#1a3a2a';
-  const border = '#c8b99a';
-  const labelC = '#5a4a2a';
-  const stripe = '#faf7f2';
+  const issuer = getInvoiceOrganization(invoice.organization);
+  const gold = issuer.accent;
+  const green = issuer.primary;
+  const border = issuer.border;
+  const labelC = issuer.label;
+  const stripe = issuer.stripe;
+  const isArindamMondal = invoice.organization === 'arindam_mondal';
 
   return (
     <div
@@ -44,18 +46,32 @@ export function InvoiceDocument({
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '18px 28px 14px', background: '#fff', borderBottom: `1.5px solid ${border}` }}>
-        <div style={{ background: '#111', padding: 6, borderRadius: 6, flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.25)' }}>
-          <img src={logoImg} alt="Naye Haveli" style={{ height: 60, width: 'auto', display: 'block' }} />
+        <div style={{ background: isArindamMondal ? '#fff' : '#111', padding: 6, borderRadius: 6, flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.18)', border: isArindamMondal ? `1px solid ${border}` : undefined }}>
+          <img
+            src={issuer.logo}
+            alt={issuer.logoAlt}
+            style={{
+              height: isArindamMondal ? 82 : 60,
+              width: isArindamMondal ? 82 : 'auto',
+              objectFit: 'contain',
+              display: 'block',
+            }}
+          />
         </div>
 
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 24, fontWeight: 900, color: green, letterSpacing: 3, textTransform: 'uppercase', lineHeight: 1 }}>
-            Naye Haveli
+            {issuer.name}
           </div>
           <div style={{ width: 48, height: 2, background: gold, margin: '5px 0 6px' }} />
+          {(issuer.businessType || issuer.tagline) && (
+            <div style={{ fontSize: 9.5, fontWeight: 700, color: gold, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 3 }}>
+              {[issuer.businessType, issuer.tagline].filter(Boolean).join(' · ')}
+            </div>
+          )}
           <div style={{ fontSize: 10.5, color: '#666', lineHeight: 1.6 }}>
-            50-60/1 Dr. Rejaul Karim M.M.C Market, Berhampore, Murshidabad – 742101<br />
-            State: West Bengal &nbsp;|&nbsp; GSTIN: 19XXXXXXXXXXXXXXX
+            {issuer.address}<br />
+            State: {issuer.state} &nbsp;|&nbsp; GSTIN: {issuer.gstin}
           </div>
         </div>
 
@@ -157,7 +173,7 @@ export function InvoiceDocument({
         <span style={{ color: '#555' }}>NIL</span>
       </div>
 
-      <div style={{ borderBottom: `1.5px solid ${border}`, background: '#f0f7f3' }}>
+      <div style={{ borderBottom: `1.5px solid ${border}`, background: issuer.bankBackground }}>
         <div style={{
           display: 'flex', alignItems: 'center', gap: 10,
           padding: '8px 22px',
@@ -186,13 +202,13 @@ export function InvoiceDocument({
             <div>
               <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.5, color: '#888', marginBottom: 2 }}>Account Number</div>
               <div style={{ fontSize: 20, fontWeight: 900, color: green, letterSpacing: 3, fontFamily: "'Courier New', monospace" }}>
-                3331 0500 6445
+                {issuer.accountNumber}
               </div>
             </div>
             <div style={{ borderLeft: `1px solid ${border}`, paddingLeft: 24 }}>
-              <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.5, color: '#888', marginBottom: 2 }}>IFS Code</div>
+                <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.5, color: '#888', marginBottom: 2 }}>IFSC Code</div>
               <div style={{ fontSize: 17, fontWeight: 800, color: '#b8860b', letterSpacing: 2, fontFamily: "'Courier New', monospace" }}>
-                ICIC0003331
+                {issuer.ifscCode}
               </div>
             </div>
           </div>
@@ -211,11 +227,13 @@ export function InvoiceDocument({
           </p>
         </div>
         <div style={{ padding: '14px 22px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: green, letterSpacing: 1 }}>for NAYE HAVELI</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: green, letterSpacing: 1 }}>for {issuer.name.toUpperCase()}</div>
           <img src={signatureImg} alt="Signature" style={{ height: 58, objectFit: 'contain', maxWidth: 160, margin: '8px 0 4px' }} />
           <div style={{ borderTop: `2px solid ${green}`, paddingTop: 6, textAlign: 'right', width: '100%' }}>
             <div style={{ fontWeight: 800, fontSize: 12, color: '#111', letterSpacing: 0.5 }}>Authorised Signatory</div>
-            <div style={{ fontSize: 11, color: '#888', marginTop: 2 }}>Arindam Mondal</div>
+            <div style={{ fontSize: 11, color: '#888', marginTop: 2 }}>
+              {isArindamMondal ? 'Proprietor' : 'Arindam Mondal'}
+            </div>
           </div>
         </div>
       </div>

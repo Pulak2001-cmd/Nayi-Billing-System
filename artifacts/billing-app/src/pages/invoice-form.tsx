@@ -11,6 +11,7 @@ import {
   getGetInvoiceStatsQueryKey,
 } from '@workspace/api-client-react';
 import type {
+  InvoiceOrganization,
   InvoiceItemInput,
   OrderPdfImportResponse,
 } from '@workspace/api-client-react';
@@ -36,6 +37,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { Link } from 'wouter';
+import { INVOICE_ORGANIZATIONS } from '@/lib/invoice-organizations';
 
 const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
 const MAX_BATCH_ORDER_PDFS = 50;
@@ -81,7 +83,9 @@ export default function InvoiceForm() {
   const queryClient = useQueryClient();
   const createInvoice = useCreateInvoice();
   const importOrders = useImportOrdersFromPdfs();
-  const { data: nextNumberData } = useGetNextInvoiceNumber();
+  const [organization, setOrganization] =
+    useState<InvoiceOrganization>('naye_haveli');
+  const { data: nextNumberData } = useGetNextInvoiceNumber({ organization });
   const [orderPdfs, setOrderPdfs] = useState<File[]>([]);
   const [orderDrafts, setOrderDrafts] = useState<OrderDraft[]>([]);
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
@@ -90,10 +94,11 @@ export default function InvoiceForm() {
 
   const [invoiceNumber, setInvoiceNumber] = useState('');
 
-  // Once the server returns the next number, pre-fill if field is still empty
-  if (nextNumberData?.invoiceNumber && invoiceNumber === '') {
-    setInvoiceNumber(nextNumberData.invoiceNumber);
-  }
+  useEffect(() => {
+    if (nextNumberData?.invoiceNumber) {
+      setInvoiceNumber(nextNumberData.invoiceNumber);
+    }
+  }, [nextNumberData?.invoiceNumber]);
   const [datedISO, setDatedISO] = useState(todayISO());
   const [consigneeName, setConsigneeName] = useState('THE DISTRICT MAGISTRATE');
   const [consigneeAddress, setConsigneeAddress] = useState('COLLECTORATE BUILDING, BERHAMPORE MURSHIDABAD');
@@ -439,6 +444,7 @@ export default function InvoiceForm() {
     createInvoice.mutate(
       {
         data: {
+          organization,
           invoiceNumber,
           dated: formatDateToText(datedISO),
           consigneeName: consigneeName || null,
@@ -462,7 +468,7 @@ export default function InvoiceForm() {
           queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetInvoiceStatsQueryKey() });
           queryClient.invalidateQueries({
-            queryKey: getGetNextInvoiceNumberQueryKey(),
+            queryKey: getGetNextInvoiceNumberQueryKey({ organization }),
           });
 
           if (activeDraft) {
@@ -488,8 +494,8 @@ export default function InvoiceForm() {
 
             if (nextDraft?.data) {
               const nextNumber = await queryClient.fetchQuery({
-                queryKey: getGetNextInvoiceNumberQueryKey(),
-                queryFn: () => getNextInvoiceNumber(),
+                queryKey: getGetNextInvoiceNumberQueryKey({ organization }),
+                queryFn: () => getNextInvoiceNumber({ organization }),
               });
               setInvoiceNumber(nextNumber.invoiceNumber);
               setActiveDraftId(nextDraft.id);
@@ -504,8 +510,8 @@ export default function InvoiceForm() {
 
             if (failedDraftsRemain) {
               const nextNumber = await queryClient.fetchQuery({
-                queryKey: getGetNextInvoiceNumberQueryKey(),
-                queryFn: () => getNextInvoiceNumber(),
+                queryKey: getGetNextInvoiceNumberQueryKey({ organization }),
+                queryFn: () => getNextInvoiceNumber({ organization }),
               });
               setInvoiceNumber(nextNumber.invoiceNumber);
               setActiveDraftId(null);
@@ -526,11 +532,11 @@ export default function InvoiceForm() {
         onError: async (error) => {
           if (error.status === 409) {
             queryClient.invalidateQueries({
-              queryKey: getGetNextInvoiceNumberQueryKey(),
+              queryKey: getGetNextInvoiceNumberQueryKey({ organization }),
             });
             const nextNumber = await queryClient.fetchQuery({
-              queryKey: getGetNextInvoiceNumberQueryKey(),
-              queryFn: () => getNextInvoiceNumber(),
+              queryKey: getGetNextInvoiceNumberQueryKey({ organization }),
+              queryFn: () => getNextInvoiceNumber({ organization }),
             });
             setInvoiceNumber(nextNumber.invoiceNumber);
             toast({
@@ -869,6 +875,68 @@ export default function InvoiceForm() {
                   </AlertDescription>
                 </Alert>
               )}
+
+              <Card className="border-card-border bg-card">
+                <CardHeader>
+                  <CardTitle className="text-xl font-serif">
+                    Issuing Organization
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                    role="radiogroup"
+                    aria-label="Issuing organization"
+                  >
+                    {(
+                      Object.entries(INVOICE_ORGANIZATIONS) as Array<
+                        [
+                          InvoiceOrganization,
+                          (typeof INVOICE_ORGANIZATIONS)[InvoiceOrganization],
+                        ]
+                      >
+                    ).map(([value, details]) => {
+                      const selected = organization === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            setOrganization(value);
+                            setInvoiceNumber('');
+                          }}
+                          className={`rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                            selected
+                              ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                              : 'border-border hover:border-primary/50 hover:bg-muted/40'
+                          }`}
+                          data-testid={`organization-${value}`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={details.logo}
+                              alt=""
+                              className="h-12 w-12 rounded-md border border-border bg-white object-contain p-1"
+                            />
+                            <div>
+                              <div className="font-semibold">{details.name}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {details.businessType || 'Hospitality & Services'}
+                              </div>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    The selected organization controls the invoice number, logo,
+                    address, and GSTIN. Other invoice details stay unchanged.
+                  </p>
+                </CardContent>
+              </Card>
 
               {/* Invoice Details */}
               <Card className="border-card-border bg-card">

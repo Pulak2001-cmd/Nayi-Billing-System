@@ -445,6 +445,7 @@ function isUniqueViolation(error: unknown): boolean {
 function normalizeInvoice(inv: any): any {
   return {
     ...inv,
+    organization: inv.organization ?? "naye_haveli",
     totalAmount: parseFloat(inv.totalAmount ?? "0"),
     createdAt: inv.createdAt instanceof Date ? inv.createdAt.toISOString() : inv.createdAt,
     items: (inv.items ?? []).map((item: any) => ({
@@ -655,10 +656,24 @@ function currentFinancialYear(): string {
 
 // GET /invoices/next-number — must be before /invoices/:id
 router.get("/invoices/next-number", async (req, res): Promise<void> => {
-  const fy = currentFinancialYear();
-  const prefix = `NH/${fy}/`;
+  const organizationQuery = Array.isArray(req.query.organization)
+    ? req.query.organization[0]
+    : req.query.organization;
+  const organization =
+    organizationQuery === undefined || organizationQuery === "naye_haveli"
+      ? "naye_haveli"
+      : organizationQuery === "arindam_mondal"
+        ? "arindam_mondal"
+        : null;
+  if (!organization) {
+    res.status(400).json({ error: "Invalid invoice organization" });
+    return;
+  }
 
-  // Find all invoice numbers matching current FY prefix, extract the numeric suffix
+  const fy = currentFinancialYear();
+  const isArindamMondal = organization === "arindam_mondal";
+  const prefix = isArindamMondal ? `AM / ${fy} / ` : `NH/${fy}/`;
+
   const rows = await db
     .select({ invoiceNumber: invoicesTable.invoiceNumber })
     .from(invoicesTable);
@@ -672,9 +687,12 @@ router.get("/invoices/next-number", async (req, res): Promise<void> => {
     })
     .filter((n): n is number => n !== null);
 
-  const START = 400; // "0400"
+  const START = isArindamMondal ? 1 : 400;
   const next = numbers.length > 0 ? Math.max(...numbers) + 1 : START;
-  const invoiceNumber = `${prefix}${String(next).padStart(4, "0")}`;
+  const invoiceNumber = `${prefix}${String(next).padStart(
+    isArindamMondal ? 3 : 4,
+    "0",
+  )}`;
 
   res.json({ invoiceNumber });
 });
@@ -770,6 +788,7 @@ router.post("/invoices", async (req, res): Promise<void> => {
           .where(eq(invoiceItemsTable.invoiceId, duplicate.id))
           .orderBy(invoiceItemsTable.id);
         const nullableFieldsMatch =
+          duplicate.organization === invoiceData.organization &&
           (duplicate.consigneeName ?? null) ===
             (invoiceData.consigneeName ?? null) &&
           (duplicate.consigneeAddress ?? null) ===

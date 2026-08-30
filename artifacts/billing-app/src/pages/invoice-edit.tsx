@@ -9,6 +9,7 @@ import {
   getGetInvoiceQueryKey,
 } from '@workspace/api-client-react';
 import type { InvoiceItemInput } from '@workspace/api-client-react';
+import { getInvoiceOrganization } from '@/lib/invoice-organizations';
 import { Layout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -220,6 +221,17 @@ export default function InvoiceEdit() {
               <CardTitle className="text-xl font-serif">Invoice Details</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              <div>
+                <div>
+                  <Label>Issuing Organization</Label>
+                  <div
+                    className="mt-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm font-medium"
+                    data-testid="text-issuing-organization"
+                  >
+                    {getInvoiceOrganization(invoice.organization).name}
+                  </div>
+                </div>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="invoiceNumber">Invoice Number *</Label>

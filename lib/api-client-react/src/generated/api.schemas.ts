@@ -5,6 +5,14 @@
  * Nayi Haveli Billing API
  * OpenAPI spec version: 0.1.0
  */
+export type InvoiceOrganization = typeof InvoiceOrganization[keyof typeof InvoiceOrganization];
+
+
+export const InvoiceOrganization = {
+  naye_haveli: 'naye_haveli',
+  arindam_mondal: 'arindam_mondal',
+} as const;
+
 export interface HealthStatus {
   status: string;
 }
@@ -104,6 +112,7 @@ export interface OrderPdfImportBatchResponse {
 
 export interface Invoice {
   id: number;
+  organization: InvoiceOrganization;
   invoiceNumber: string;
   dated: string;
   /** @nullable */
@@ -139,6 +148,7 @@ export interface Invoice {
 }
 
 export interface InvoiceInput {
+  organization: InvoiceOrganization;
   invoiceNumber: string;
   dated: string;
   /** @nullable */
@@ -171,6 +181,7 @@ export interface InvoiceInput {
 }
 
 export interface InvoiceUpdate {
+  organization?: InvoiceOrganization;
   invoiceNumber?: string;
   dated?: string;
   /** @nullable */
@@ -213,4 +224,8 @@ export interface InvoiceStats {
   thisMonthRevenue: number;
   recentInvoices: Invoice[];
 }
+
+export type GetNextInvoiceNumberParams = {
+organization?: InvoiceOrganization;
+};
 

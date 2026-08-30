@@ -21,6 +21,7 @@ import type {
 
 import type {
   ErrorResponse,
+  GetNextInvoiceNumberParams,
   HealthStatus,
   Invoice,
   InvoiceInput,
@@ -432,20 +433,27 @@ export const useImportOrdersFromPdfs = <TError = ErrorType<ErrorResponse>,
       return useMutation(getImportOrdersFromPdfsMutationOptions(options));
     }
 
-export const getGetNextInvoiceNumberUrl = () => {
+export const getGetNextInvoiceNumberUrl = (params?: GetNextInvoiceNumberParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/invoices/next-number`
+  return stringifiedParams.length > 0 ? `/api/invoices/next-number?${stringifiedParams}` : `/api/invoices/next-number`
 }
 
 /**
  * @summary Get the next auto-incremented invoice number
  */
-export const getNextInvoiceNumber = async ( options?: Parameters<typeof customFetch>[1]): Promise<NextInvoiceNumber> => {
+export const getNextInvoiceNumber = async (params?: GetNextInvoiceNumberParams, options?: Parameters<typeof customFetch>[1]): Promise<NextInvoiceNumber> => {
 
-  return customFetch<NextInvoiceNumber>(getGetNextInvoiceNumberUrl(),
+  return customFetch<NextInvoiceNumber>(getGetNextInvoiceNumberUrl(params),
   {
     ...options,
     method: 'GET'
@@ -458,23 +466,23 @@ export const getNextInvoiceNumber = async ( options?: Parameters<typeof customFe
 
 
 
-export const getGetNextInvoiceNumberQueryKey = () => {
+export const getGetNextInvoiceNumberQueryKey = (params?: GetNextInvoiceNumberParams,) => {
     return [
-    `/api/invoices/next-number`
+    `/api/invoices/next-number`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetNextInvoiceNumberQueryOptions = <TData = Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetNextInvoiceNumberQueryOptions = <TData = Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError = ErrorType<unknown>>(params?: GetNextInvoiceNumberParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetNextInvoiceNumberQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetNextInvoiceNumberQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNextInvoiceNumber>>> = ({ signal }) => getNextInvoiceNumber({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNextInvoiceNumber>>> = ({ signal }) => getNextInvoiceNumber(params, { signal, ...requestOptions });
 
 
 
@@ -492,11 +500,11 @@ export type GetNextInvoiceNumberQueryError = ErrorType<unknown>
  */
 
 export function useGetNextInvoiceNumber<TData = Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: GetNextInvoiceNumberParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNextInvoiceNumber>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetNextInvoiceNumberQueryOptions(options)
+  const queryOptions = getGetNextInvoiceNumberQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

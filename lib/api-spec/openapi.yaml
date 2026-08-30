@@ -144,6 +144,13 @@ paths:
       operationId: getNextInvoiceNumber
       tags: [invoices]
       summary: Get the next auto-incremented invoice number
+      parameters:
+        - name: organization
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/InvoiceOrganization"
+            default: naye_haveli
       responses:
         "200":
           description: Next invoice number
@@ -240,6 +247,12 @@ paths:
 
 components:
   schemas:
+    InvoiceOrganization:
+      type: string
+      enum:
+        - naye_haveli
+        - arindam_mondal
+
     HealthStatus:
       type: object
       properties:
@@ -433,6 +446,8 @@ components:
       properties:
         id:
           type: number
+        organization:
+          $ref: "#/components/schemas/InvoiceOrganization"
         invoiceNumber:
           type: string
         dated:
@@ -475,6 +490,7 @@ components:
             $ref: "#/components/schemas/InvoiceItem"
       required:
         - id
+        - organization
         - invoiceNumber
         - dated
         - consigneeName
@@ -498,6 +514,8 @@ components:
     InvoiceInput:
       type: object
       properties:
+        organization:
+          $ref: "#/components/schemas/InvoiceOrganization"
         invoiceNumber:
           type: string
         dated:
@@ -533,6 +551,7 @@ components:
           items:
             $ref: "#/components/schemas/InvoiceItemInput"
       required:
+        - organization
         - invoiceNumber
         - dated
         - items
@@ -540,6 +559,8 @@ components:
     InvoiceUpdate:
       type: object
       properties:
+        organization:
+          $ref: "#/components/schemas/InvoiceOrganization"
         invoiceNumber:
           type: string
         dated:

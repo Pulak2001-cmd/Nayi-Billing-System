@@ -7,6 +7,7 @@ export const invoicesTable = pgTable(
   "invoices",
   {
     id: serial("id").primaryKey(),
+    organization: text("organization").notNull().default("naye_haveli"),
     invoiceNumber: text("invoice_number").notNull(),
     dated: text("dated").notNull(),
     consigneeName: text("consignee_name"),
