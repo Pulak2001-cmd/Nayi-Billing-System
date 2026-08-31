@@ -20,9 +20,33 @@ export const HealthCheckResponse = zod.object({
 /**
  * @summary List all invoices
  */
+export const listInvoicesResponseOrganizationMax = 80;
+
+
+
 export const ListInvoicesResponseItem = zod.object({
   "id": zod.number(),
-  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
+  "organization": zod.string().min(1).max(listInvoicesResponseOrganizationMax),
+  "company": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+}),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -58,8 +82,12 @@ export const ListInvoicesResponse = zod.array(ListInvoicesResponseItem)
 /**
  * @summary Create a new invoice
  */
+export const createInvoiceBodyOrganizationMax = 80;
+
+
+
 export const CreateInvoiceBody = zod.object({
-  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
+  "organization": zod.string().min(1).max(createInvoiceBodyOrganizationMax),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullish(),
@@ -84,9 +112,33 @@ export const CreateInvoiceBody = zod.object({
 }))
 })
 
+export const createInvoiceResponseOrganizationMax = 80;
+
+
+
 export const CreateInvoiceResponse = zod.object({
   "id": zod.number(),
-  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
+  "organization": zod.string().min(1).max(createInvoiceResponseOrganizationMax),
+  "company": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+}),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -115,6 +167,110 @@ export const CreateInvoiceResponse = zod.object({
   "rate": zod.number(),
   "amount": zod.number()
 }))
+})
+
+
+/**
+ * @summary List issuing companies
+ */
+export const ListCompaniesResponseItem = zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+})
+export const ListCompaniesResponse = zod.array(ListCompaniesResponseItem)
+
+
+/**
+ * @summary Add an issuing company
+ */
+export const createCompanyBodyNameMin = 2;
+export const createCompanyBodyNameMax = 120;
+
+export const createCompanyBodyAddressMin = 3;
+export const createCompanyBodyAddressMax = 500;
+
+export const createCompanyBodyGstinMin = 3;
+export const createCompanyBodyGstinMax = 30;
+
+export const createCompanyBodyAccountNumberMin = 3;
+export const createCompanyBodyAccountNumberMax = 50;
+
+export const createCompanyBodyIfscCodeMin = 4;
+export const createCompanyBodyIfscCodeMax = 20;
+
+export const createCompanyBodyBankNameMin = 2;
+export const createCompanyBodyBankNameMax = 120;
+
+export const createCompanyBodyInvoicePrefixMax = 12;
+
+
+
+export const CreateCompanyBody = zod.object({
+  "name": zod.string().min(createCompanyBodyNameMin).max(createCompanyBodyNameMax),
+  "address": zod.string().min(createCompanyBodyAddressMin).max(createCompanyBodyAddressMax),
+  "gstin": zod.string().min(createCompanyBodyGstinMin).max(createCompanyBodyGstinMax),
+  "accountNumber": zod.string().min(createCompanyBodyAccountNumberMin).max(createCompanyBodyAccountNumberMax),
+  "ifscCode": zod.string().min(createCompanyBodyIfscCodeMin).max(createCompanyBodyIfscCodeMax),
+  "bankName": zod.string().min(createCompanyBodyBankNameMin).max(createCompanyBodyBankNameMax),
+  "invoicePrefix": zod.string().min(1).max(createCompanyBodyInvoicePrefixMax),
+  "logoPath": zod.string(),
+  "signaturePath": zod.string()
+})
+
+export const CreateCompanyResponse = zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Request a short-lived company image upload URL
+ */
+export const requestUploadUrlBodySizeMax = 5242880;
+
+
+
+export const RequestUploadUrlBody = zod.object({
+  "name": zod.string(),
+  "size": zod.number().min(1).max(requestUploadUrlBodySizeMax),
+  "contentType": zod.enum(['image/png', 'image/jpeg', 'image/webp'])
+})
+
+export const RequestUploadUrlResponse = zod.object({
+  "uploadURL": zod.string(),
+  "objectPath": zod.string()
 })
 
 
@@ -195,8 +351,12 @@ export const ImportOrdersFromPdfsResponse = zod.object({
 /**
  * @summary Get the next auto-incremented invoice number
  */
+export const getNextInvoiceNumberQueryOrganizationMax = 80;
+
+
+
 export const GetNextInvoiceNumberQueryParams = zod.object({
-  "organization": zod.enum(['naye_haveli', 'arindam_mondal']).optional()
+  "organization": zod.coerce.string().min(1).max(getNextInvoiceNumberQueryOrganizationMax).optional()
 })
 
 export const GetNextInvoiceNumberResponse = zod.object({
@@ -207,6 +367,10 @@ export const GetNextInvoiceNumberResponse = zod.object({
 /**
  * @summary Get invoice statistics
  */
+export const getInvoiceStatsResponseRecentInvoicesItemOrganizationMax = 80;
+
+
+
 export const GetInvoiceStatsResponse = zod.object({
   "totalInvoices": zod.number(),
   "totalRevenue": zod.number(),
@@ -214,7 +378,27 @@ export const GetInvoiceStatsResponse = zod.object({
   "thisMonthRevenue": zod.number(),
   "recentInvoices": zod.array(zod.object({
   "id": zod.number(),
-  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
+  "organization": zod.string().min(1).max(getInvoiceStatsResponseRecentInvoicesItemOrganizationMax),
+  "company": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+}),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -254,9 +438,33 @@ export const GetInvoiceParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const getInvoiceResponseOrganizationMax = 80;
+
+
+
 export const GetInvoiceResponse = zod.object({
   "id": zod.number(),
-  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
+  "organization": zod.string().min(1).max(getInvoiceResponseOrganizationMax),
+  "company": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+}),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -295,8 +503,12 @@ export const UpdateInvoiceParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const updateInvoiceBodyOrganizationMax = 80;
+
+
+
 export const UpdateInvoiceBody = zod.object({
-  "organization": zod.enum(['naye_haveli', 'arindam_mondal']).optional(),
+  "organization": zod.string().min(1).max(updateInvoiceBodyOrganizationMax).optional(),
   "invoiceNumber": zod.string().optional(),
   "dated": zod.string().optional(),
   "consigneeName": zod.string().nullish(),
@@ -321,9 +533,33 @@ export const UpdateInvoiceBody = zod.object({
 })).optional()
 })
 
+export const updateInvoiceResponseOrganizationMax = 80;
+
+
+
 export const UpdateInvoiceResponse = zod.object({
   "id": zod.number(),
-  "organization": zod.enum(['naye_haveli', 'arindam_mondal']),
+  "organization": zod.string().min(1).max(updateInvoiceResponseOrganizationMax),
+  "company": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+}),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),

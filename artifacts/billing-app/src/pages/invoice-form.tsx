@@ -9,6 +9,7 @@ import {
   getNextInvoiceNumber,
   getListInvoicesQueryKey,
   getGetInvoiceStatsQueryKey,
+  useListCompanies,
 } from '@workspace/api-client-react';
 import type {
   InvoiceOrganization,
@@ -37,7 +38,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { Link } from 'wouter';
-import { INVOICE_ORGANIZATIONS } from '@/lib/invoice-organizations';
+import { getInvoiceOrganization } from '@/lib/invoice-organizations';
 
 const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
 const MAX_BATCH_ORDER_PDFS = 50;
@@ -83,6 +84,7 @@ export default function InvoiceForm() {
   const queryClient = useQueryClient();
   const createInvoice = useCreateInvoice();
   const importOrders = useImportOrdersFromPdfs();
+  const { data: companies = [] } = useListCompanies();
   const [organization, setOrganization] =
     useState<InvoiceOrganization>('naye_haveli');
   const { data: nextNumberData } = useGetNextInvoiceNumber({ organization });
@@ -888,23 +890,17 @@ export default function InvoiceForm() {
                     role="radiogroup"
                     aria-label="Issuing organization"
                   >
-                    {(
-                      Object.entries(INVOICE_ORGANIZATIONS) as Array<
-                        [
-                          InvoiceOrganization,
-                          (typeof INVOICE_ORGANIZATIONS)[InvoiceOrganization],
-                        ]
-                      >
-                    ).map(([value, details]) => {
-                      const selected = organization === value;
+                    {companies.map((company) => {
+                      const selected = organization === company.key;
+                      const details = getInvoiceOrganization(company.key, company);
                       return (
                         <button
-                          key={value}
+                          key={company.key}
                           type="button"
                           role="radio"
                           aria-checked={selected}
                           onClick={() => {
-                            setOrganization(value);
+                            setOrganization(company.key);
                             setInvoiceNumber('');
                           }}
                           className={`rounded-lg border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
@@ -912,7 +908,7 @@ export default function InvoiceForm() {
                               ? 'border-primary bg-primary/5 ring-1 ring-primary'
                               : 'border-border hover:border-primary/50 hover:bg-muted/40'
                           }`}
-                          data-testid={`organization-${value}`}
+                          data-testid={`organization-${company.key}`}
                         >
                           <div className="flex items-center gap-3">
                             <img

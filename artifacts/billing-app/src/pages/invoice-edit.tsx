@@ -228,7 +228,7 @@ export default function InvoiceEdit() {
                     className="mt-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm font-medium"
                     data-testid="text-issuing-organization"
                   >
-                    {getInvoiceOrganization(invoice.organization).name}
+                    {getInvoiceOrganization(invoice.organization, invoice.company).name}
                   </div>
                 </div>
               </div>

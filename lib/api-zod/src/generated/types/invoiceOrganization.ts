@@ -6,10 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type InvoiceOrganization = typeof InvoiceOrganization[keyof typeof InvoiceOrganization];
-
-
-export const InvoiceOrganization = {
-  naye_haveli: 'naye_haveli',
-  arindam_mondal: 'arindam_mondal',
-} as const;
+/**
+ * @minLength 1
+ * @maxLength 80
+ */
+export type InvoiceOrganization = string;

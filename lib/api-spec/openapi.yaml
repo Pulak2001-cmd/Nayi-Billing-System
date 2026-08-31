@@ -12,6 +12,10 @@ tags:
     description: Health operations
   - name: invoices
     description: Invoice operations
+  - name: companies
+    description: Issuing company operations
+  - name: storage
+    description: Company asset storage operations
 paths:
   /healthz:
     get:
@@ -66,6 +70,75 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: Invoice number already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /companies:
+    get:
+      operationId: listCompanies
+      tags: [companies]
+      summary: List issuing companies
+      responses:
+        "200":
+          description: List of companies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Company"
+    post:
+      operationId: createCompany
+      tags: [companies]
+      summary: Add an issuing company
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyInput"
+      responses:
+        "201":
+          description: Company created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid company data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Company name or invoice prefix already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [storage]
+      summary: Request a short-lived company image upload URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestUploadUrlInput"
+      responses:
+        "200":
+          description: Upload URL created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlTicket"
+        "400":
+          description: Invalid file metadata
           content:
             application/json:
               schema:
@@ -249,9 +322,8 @@ components:
   schemas:
     InvoiceOrganization:
       type: string
-      enum:
-        - naye_haveli
-        - arindam_mondal
+      minLength: 1
+      maxLength: 80
 
     HealthStatus:
       type: object
@@ -268,6 +340,139 @@ components:
           type: string
       required:
         - error
+
+    Company:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        state:
+          type: string
+        gstin:
+          type: string
+        accountNumber:
+          type: string
+        ifscCode:
+          type: string
+        bankName:
+          type: string
+        invoicePrefix:
+          type: string
+        logoPath:
+          type: ["string", "null"]
+        signaturePath:
+          type: ["string", "null"]
+        logoUrl:
+          type: ["string", "null"]
+        signatureUrl:
+          type: ["string", "null"]
+        businessType:
+          type: string
+        tagline:
+          type: string
+        primaryColor:
+          type: string
+        accentColor:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - key
+        - name
+        - address
+        - state
+        - gstin
+        - accountNumber
+        - ifscCode
+        - bankName
+        - invoicePrefix
+        - logoPath
+        - signaturePath
+        - logoUrl
+        - signatureUrl
+        - businessType
+        - tagline
+        - primaryColor
+        - accentColor
+        - createdAt
+
+    CompanyInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          minLength: 3
+          maxLength: 500
+        gstin:
+          type: string
+          minLength: 3
+          maxLength: 30
+        accountNumber:
+          type: string
+          minLength: 3
+          maxLength: 50
+        ifscCode:
+          type: string
+          minLength: 4
+          maxLength: 20
+        bankName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        invoicePrefix:
+          type: string
+          minLength: 1
+          maxLength: 12
+        logoPath:
+          type: string
+        signaturePath:
+          type: string
+      required:
+        - name
+        - address
+        - gstin
+        - accountNumber
+        - ifscCode
+        - bankName
+        - invoicePrefix
+        - logoPath
+        - signaturePath
+
+    RequestUploadUrlInput:
+      type: object
+      properties:
+        name:
+          type: string
+        size:
+          type: number
+          minimum: 1
+          maximum: 5242880
+        contentType:
+          type: string
+          enum: [image/png, image/jpeg, image/webp]
+      required:
+        - name
+        - size
+        - contentType
+
+    UploadUrlTicket:
+      type: object
+      properties:
+        uploadURL:
+          type: string
+        objectPath:
+          type: string
+      required:
+        - uploadURL
+        - objectPath
 
     InvoiceItem:
       type: object
@@ -448,6 +653,8 @@ components:
           type: number
         organization:
           $ref: "#/components/schemas/InvoiceOrganization"
+        company:
+          $ref: "#/components/schemas/Company"
         invoiceNumber:
           type: string
         dated:
@@ -491,6 +698,7 @@ components:
       required:
         - id
         - organization
+        - company
         - invoiceNumber
         - dated
         - consigneeName

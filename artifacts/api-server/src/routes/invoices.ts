@@ -14,6 +14,11 @@ import {
   UpdateInvoiceParams,
   DeleteInvoiceParams,
 } from "@workspace/api-zod";
+import {
+  ensureDefaultCompanies,
+  findCompany,
+  normalizeCompany,
+} from "../lib/company-data";
 
 const router: IRouter = Router();
 const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
@@ -446,6 +451,7 @@ function normalizeInvoice(inv: any): any {
   return {
     ...inv,
     organization: inv.organization ?? "naye_haveli",
+    company: inv.company ? normalizeCompany(inv.company) : null,
     totalAmount: parseFloat(inv.totalAmount ?? "0"),
     createdAt: inv.createdAt instanceof Date ? inv.createdAt.toISOString() : inv.createdAt,
     items: (inv.items ?? []).map((item: any) => ({
@@ -459,9 +465,10 @@ function normalizeInvoice(inv: any): any {
 
 // Helper: build full invoice with items
 async function getInvoiceWithItems(id: number) {
+  await ensureDefaultCompanies();
   const invoice = await db.query.invoicesTable.findFirst({
     where: eq(invoicesTable.id, id),
-    with: { items: true },
+    with: { items: true, company: true },
   });
   return invoice ? normalizeInvoice(invoice) : null;
 }
@@ -660,23 +667,25 @@ router.get("/invoices/next-number", async (req, res): Promise<void> => {
     ? req.query.organization[0]
     : req.query.organization;
   const organization =
-    organizationQuery === undefined || organizationQuery === "naye_haveli"
-      ? "naye_haveli"
-      : organizationQuery === "arindam_mondal"
-        ? "arindam_mondal"
-        : null;
-  if (!organization) {
+    typeof organizationQuery === "string" && organizationQuery.trim()
+      ? organizationQuery.trim()
+      : "naye_haveli";
+  const company = await findCompany(organization);
+  if (!company) {
     res.status(400).json({ error: "Invalid invoice organization" });
     return;
   }
 
   const fy = currentFinancialYear();
-  const isArindamMondal = organization === "arindam_mondal";
-  const prefix = isArindamMondal ? `AM / ${fy} / ` : `NH/${fy}/`;
+  const isNayeHaveli = organization === "naye_haveli";
+  const prefix = isNayeHaveli
+    ? `NH/${fy}/`
+    : `${company.invoicePrefix} / ${fy} / `;
 
   const rows = await db
     .select({ invoiceNumber: invoicesTable.invoiceNumber })
-    .from(invoicesTable);
+    .from(invoicesTable)
+    .where(eq(invoicesTable.organization, organization));
 
   const numbers = rows
     .map((r) => {
@@ -687,10 +696,10 @@ router.get("/invoices/next-number", async (req, res): Promise<void> => {
     })
     .filter((n): n is number => n !== null);
 
-  const START = isArindamMondal ? 1 : 400;
+  const START = isNayeHaveli ? 400 : 1;
   const next = numbers.length > 0 ? Math.max(...numbers) + 1 : START;
   const invoiceNumber = `${prefix}${String(next).padStart(
-    isArindamMondal ? 3 : 4,
+    isNayeHaveli ? 4 : 3,
     "0",
   )}`;
 
@@ -699,15 +708,17 @@ router.get("/invoices/next-number", async (req, res): Promise<void> => {
 
 // GET /invoices
 router.get("/invoices", async (req, res): Promise<void> => {
+  await ensureDefaultCompanies();
   const invoices = await db.query.invoicesTable.findMany({
     orderBy: [desc(invoicesTable.createdAt)],
-    with: { items: true },
+    with: { items: true, company: true },
   });
   res.json(invoices.map(normalizeInvoice));
 });
 
 // GET /invoices/stats — must be before /invoices/:id
 router.get("/invoices/stats", async (req, res): Promise<void> => {
+  await ensureDefaultCompanies();
   const now = new Date();
   const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
@@ -729,7 +740,7 @@ router.get("/invoices/stats", async (req, res): Promise<void> => {
   const recentInvoicesRaw = await db.query.invoicesTable.findMany({
     orderBy: [desc(invoicesTable.createdAt)],
     limit: 5,
-    with: { items: true },
+    with: { items: true, company: true },
   });
 
   res.json({
@@ -762,6 +773,11 @@ router.post("/invoices", async (req, res): Promise<void> => {
   }
 
   const { items, ...invoiceData } = parsed.data;
+  const company = await findCompany(invoiceData.organization);
+  if (!company) {
+    res.status(400).json({ error: "Please select a valid company." });
+    return;
+  }
   const canonicalItems = canonicalizeInvoiceItems(items);
   const total = roundDecimal(
     canonicalItems.reduce(

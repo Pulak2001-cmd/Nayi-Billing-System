@@ -452,8 +452,16 @@ export default function InvoicesList() {
                      </SelectTrigger>
                      <SelectContent>
                        <SelectItem value="all">All organizations</SelectItem>
-                       <SelectItem value="naye_haveli">Naye Haveli</SelectItem>
-                       <SelectItem value="arindam_mondal">Arindam Mondal</SelectItem>
+                        {Array.from(
+                          new Map(
+                            (invoices ?? []).map((invoice) => [
+                              invoice.organization,
+                              invoice.company.name,
+                            ]),
+                          ),
+                        ).map(([key, name]) => (
+                          <SelectItem key={key} value={key}>{name}</SelectItem>
+                        ))}
                      </SelectContent>
                    </Select>
                  </div>
@@ -589,7 +597,7 @@ export default function InvoicesList() {
                           <div className="flex-1 min-w-0">
                             <p className="font-mono text-xs font-semibold text-primary truncate">{invoice.invoiceNumber}</p>
                              <p className="text-xs font-medium text-foreground truncate">
-                               {getInvoiceOrganization(invoice.organization).name}
+                               {getInvoiceOrganization(invoice.organization, invoice.company).name}
                              </p>
                             <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated}</p>
                             <div className="flex gap-2 mt-0.5">
@@ -613,7 +621,7 @@ export default function InvoicesList() {
                         <div className="flex-1 min-w-0">
                           <p className="font-mono text-xs font-semibold text-primary truncate">{invoice.invoiceNumber}</p>
                            <p className="text-xs font-medium text-foreground truncate">
-                             {getInvoiceOrganization(invoice.organization).name}
+                             {getInvoiceOrganization(invoice.organization, invoice.company).name}
                            </p>
                           <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated}</p>
                           <div className="flex gap-2 mt-0.5">
@@ -683,7 +691,7 @@ export default function InvoicesList() {
                             </Link>
                           </td>
                          <td className="py-3 px-4 text-sm font-medium text-foreground">
-                           {getInvoiceOrganization(invoice.organization).name}
+                           {getInvoiceOrganization(invoice.organization, invoice.company).name}
                          </td>
                           <td className="py-3 px-4 text-sm text-foreground">{invoice.dated}</td>
                           <td className="py-3 px-4 text-sm text-foreground">{invoice.buyerName || '—'}</td>

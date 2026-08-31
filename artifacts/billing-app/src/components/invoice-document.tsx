@@ -15,7 +15,7 @@ export function InvoiceDocument({
   id = 'invoice-content',
   className,
 }: InvoiceDocumentProps) {
-  const issuer = getInvoiceOrganization(invoice.organization);
+  const issuer = getInvoiceOrganization(invoice.organization, invoice.company);
   const gold = issuer.accent;
   const green = issuer.primary;
   const border = issuer.border;
@@ -213,7 +213,7 @@ export function InvoiceDocument({
             </div>
           </div>
 
-          <BankCell label="Bank Name" value="ICICI Bank" green={green} />
+          <BankCell label="Bank Name" value={issuer.bankName} green={green} />
           <BankCell label="Branch" value="Berhampore – Tagore Road Branch" green={green} />
           <BankCell label="Account Type" value="Current Account" green={green} />
         </div>
@@ -228,12 +228,9 @@ export function InvoiceDocument({
         </div>
         <div style={{ padding: '14px 22px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: green, letterSpacing: 1 }}>for {issuer.name.toUpperCase()}</div>
-          <img src={signatureImg} alt="Signature" style={{ height: 58, objectFit: 'contain', maxWidth: 160, margin: '8px 0 4px' }} />
+          <img src={issuer.signature || signatureImg} alt="Signature" style={{ height: 58, objectFit: 'contain', maxWidth: 160, margin: '8px 0 4px' }} />
           <div style={{ borderTop: `2px solid ${green}`, paddingTop: 6, textAlign: 'right', width: '100%' }}>
             <div style={{ fontWeight: 800, fontSize: 12, color: '#111', letterSpacing: 0.5 }}>Authorised Signatory</div>
-            <div style={{ fontSize: 11, color: '#888', marginTop: 2 }}>
-              {isArindamMondal ? 'Proprietor' : 'Arindam Mondal'}
-            </div>
           </div>
         </div>
       </div>

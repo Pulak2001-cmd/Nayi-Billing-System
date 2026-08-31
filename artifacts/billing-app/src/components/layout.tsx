@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { LayoutDashboard, FileText, Plus, Menu, X } from 'lucide-react';
+import { LayoutDashboard, FileText, Plus, Menu, X, Building2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import logoImg from '@/assets/logo.png';
 
@@ -15,6 +15,7 @@ export function Layout({ children }: LayoutProps) {
   const navItems = [
     { path: '/', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/invoices', label: 'Invoices', icon: FileText },
+    { path: '/companies', label: 'Companies', icon: Building2 },
   ];
 
   return (

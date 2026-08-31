@@ -7,6 +7,7 @@ import InvoicesList from '@/pages/invoices-list';
 import InvoiceForm from '@/pages/invoice-form';
 import InvoiceDetail from '@/pages/invoice-detail';
 import InvoiceEdit from '@/pages/invoice-edit';
+import CompaniesPage from '@/pages/companies';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
 
 const queryClient = new QueryClient();
@@ -19,6 +20,7 @@ function Router() {
       <Route path="/invoices/new" component={InvoiceForm} />
       <Route path="/invoices/:id/edit" component={InvoiceEdit} />
       <Route path="/invoices/:id" component={InvoiceDetail} />
+      <Route path="/companies" component={CompaniesPage} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -5,13 +5,11 @@
  * Nayi Haveli Billing API
  * OpenAPI spec version: 0.1.0
  */
-export type InvoiceOrganization = typeof InvoiceOrganization[keyof typeof InvoiceOrganization];
-
-
-export const InvoiceOrganization = {
-  naye_haveli: 'naye_haveli',
-  arindam_mondal: 'arindam_mondal',
-} as const;
+/**
+ * @minLength 1
+ * @maxLength 80
+ */
+export type InvoiceOrganization = string;
 
 export interface HealthStatus {
   status: string;
@@ -19,6 +17,95 @@ export interface HealthStatus {
 
 export interface ErrorResponse {
   error: string;
+}
+
+export interface Company {
+  key: string;
+  name: string;
+  address: string;
+  state: string;
+  gstin: string;
+  accountNumber: string;
+  ifscCode: string;
+  bankName: string;
+  invoicePrefix: string;
+  /** @nullable */
+  logoPath: string | null;
+  /** @nullable */
+  signaturePath: string | null;
+  /** @nullable */
+  logoUrl: string | null;
+  /** @nullable */
+  signatureUrl: string | null;
+  businessType: string;
+  tagline: string;
+  primaryColor: string;
+  accentColor: string;
+  createdAt: string;
+}
+
+export interface CompanyInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  address: string;
+  /**
+     * @minLength 3
+     * @maxLength 30
+     */
+  gstin: string;
+  /**
+     * @minLength 3
+     * @maxLength 50
+     */
+  accountNumber: string;
+  /**
+     * @minLength 4
+     * @maxLength 20
+     */
+  ifscCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  bankName: string;
+  /**
+     * @minLength 1
+     * @maxLength 12
+     */
+  invoicePrefix: string;
+  logoPath: string;
+  signaturePath: string;
+}
+
+export type RequestUploadUrlInputContentType = typeof RequestUploadUrlInputContentType[keyof typeof RequestUploadUrlInputContentType];
+
+
+export const RequestUploadUrlInputContentType = {
+  'image/png': 'image/png',
+  'image/jpeg': 'image/jpeg',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface RequestUploadUrlInput {
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 5242880
+     */
+  size: number;
+  contentType: RequestUploadUrlInputContentType;
+}
+
+export interface UploadUrlTicket {
+  uploadURL: string;
+  objectPath: string;
 }
 
 export interface InvoiceItem {
@@ -113,6 +200,7 @@ export interface OrderPdfImportBatchResponse {
 export interface Invoice {
   id: number;
   organization: InvoiceOrganization;
+  company: Company;
   invoiceNumber: string;
   dated: string;
   /** @nullable */

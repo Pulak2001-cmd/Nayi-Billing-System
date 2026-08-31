@@ -107,6 +107,7 @@ export default function Dashboard() {
                       <div className="min-w-0">
                         <p className="font-mono text-xs font-semibold text-primary truncate">{invoice.invoiceNumber}</p>
                         <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated}</p>
+                        <p className="text-xs font-medium text-primary mt-0.5 truncate">{invoice.company.name}</p>
                         <p className="text-xs text-foreground mt-0.5 truncate">{invoice.buyerName || '—'}</p>
                       </div>
                       <div className="text-right flex-shrink-0 ml-3">
@@ -124,6 +125,7 @@ export default function Dashboard() {
                       <tr className="border-b border-border">
                         <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Invoice No.</th>
                         <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Date</th>
+                        <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Company</th>
                         <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Buyer</th>
                         <th className="text-right py-3 px-4 text-sm font-semibold text-muted-foreground">Amount</th>
                       </tr>
@@ -141,6 +143,7 @@ export default function Dashboard() {
                             </Link>
                           </td>
                           <td className="py-3 px-4 text-sm text-foreground">{invoice.dated}</td>
+                          <td className="py-3 px-4 text-sm font-medium text-foreground">{invoice.company.name}</td>
                           <td className="py-3 px-4 text-sm text-foreground">{invoice.buyerName || '—'}</td>
                           <td className="py-3 px-4 text-right font-semibold text-foreground">
                             ₹{invoice.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

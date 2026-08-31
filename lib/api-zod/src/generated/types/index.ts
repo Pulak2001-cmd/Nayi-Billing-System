@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './company';
+export * from './companyInput';
 export * from './errorResponse';
 export * from './getNextInvoiceNumberParams';
 export * from './healthStatus';
@@ -23,3 +25,6 @@ export * from './orderPdfImportBatchResult';
 export * from './orderPdfImportInput';
 export * from './orderPdfImportItem';
 export * from './orderPdfImportResponse';
+export * from './requestUploadUrlInput';
+export * from './requestUploadUrlInputContentType';
+export * from './uploadUrlTicket';

@@ -3,6 +3,32 @@ import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
+export const companiesTable = pgTable(
+  "companies",
+  {
+    key: text("key").primaryKey(),
+    name: text("name").notNull(),
+    address: text("address").notNull(),
+    state: text("state").notNull().default("West Bengal"),
+    gstin: text("gstin").notNull(),
+    accountNumber: text("account_number").notNull(),
+    ifscCode: text("ifsc_code").notNull(),
+    bankName: text("bank_name").notNull(),
+    invoicePrefix: text("invoice_prefix").notNull(),
+    logoPath: text("logo_path"),
+    signaturePath: text("signature_path"),
+    businessType: text("business_type").notNull().default(""),
+    tagline: text("tagline").notNull().default(""),
+    primaryColor: text("primary_color").notNull().default("#1a3a2a"),
+    accentColor: text("accent_color").notNull().default("#b8860b"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("companies_name_unique").on(table.name),
+    uniqueIndex("companies_invoice_prefix_unique").on(table.invoicePrefix),
+  ],
+);
+
 export const invoicesTable = pgTable(
   "invoices",
   {
@@ -43,8 +69,16 @@ export const invoiceItemsTable = pgTable("invoice_items", {
   amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
 });
 
-export const invoicesRelations = relations(invoicesTable, ({ many }) => ({
+export const companiesRelations = relations(companiesTable, ({ many }) => ({
+  invoices: many(invoicesTable),
+}));
+
+export const invoicesRelations = relations(invoicesTable, ({ many, one }) => ({
   items: many(invoiceItemsTable),
+  company: one(companiesTable, {
+    fields: [invoicesTable.organization],
+    references: [companiesTable.key],
+  }),
 }));
 
 export const invoiceItemsRelations = relations(invoiceItemsTable, ({ one }) => ({
@@ -56,8 +90,11 @@ export const invoiceItemsRelations = relations(invoiceItemsTable, ({ one }) => (
 
 export const insertInvoiceSchema = createInsertSchema(invoicesTable).omit({ id: true, createdAt: true });
 export const insertInvoiceItemSchema = createInsertSchema(invoiceItemsTable).omit({ id: true });
+export const insertCompanySchema = createInsertSchema(companiesTable).omit({ createdAt: true });
 
 export type InsertInvoice = z.infer<typeof insertInvoiceSchema>;
 export type Invoice = typeof invoicesTable.$inferSelect;
 export type InsertInvoiceItem = z.infer<typeof insertInvoiceItemSchema>;
 export type InvoiceItem = typeof invoiceItemsTable.$inferSelect;
+export type Company = typeof companiesTable.$inferSelect;
+export type InsertCompany = z.infer<typeof insertCompanySchema>;
