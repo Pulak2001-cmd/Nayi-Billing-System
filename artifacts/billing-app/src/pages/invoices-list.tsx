@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { InvoiceDocument } from '@/components/invoice-document';
+import { getInvoiceOrganization } from '@/lib/invoice-organizations';
 import type { InvoiceOrganization } from '@workspace/api-client-react';
 import {
   CheckSquare,
@@ -587,6 +588,9 @@ export default function InvoicesList() {
                         <div className="flex items-center gap-3 flex-1 min-w-0">
                           <div className="flex-1 min-w-0">
                             <p className="font-mono text-xs font-semibold text-primary truncate">{invoice.invoiceNumber}</p>
+                             <p className="text-xs font-medium text-foreground truncate">
+                               {getInvoiceOrganization(invoice.organization).name}
+                             </p>
                             <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated}</p>
                             <div className="flex gap-2 mt-0.5">
                               {invoice.buyerName && (
@@ -608,6 +612,9 @@ export default function InvoicesList() {
                       >
                         <div className="flex-1 min-w-0">
                           <p className="font-mono text-xs font-semibold text-primary truncate">{invoice.invoiceNumber}</p>
+                           <p className="text-xs font-medium text-foreground truncate">
+                             {getInvoiceOrganization(invoice.organization).name}
+                           </p>
                           <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated}</p>
                           <div className="flex gap-2 mt-0.5">
                             {invoice.buyerName && (
@@ -643,6 +650,7 @@ export default function InvoicesList() {
                           </th>
                         )}
                         <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Invoice No.</th>
+                         <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Company</th>
                         <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Date</th>
                         <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Buyer</th>
                         <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Consignee</th>
@@ -674,6 +682,9 @@ export default function InvoicesList() {
                               {invoice.invoiceNumber}
                             </Link>
                           </td>
+                         <td className="py-3 px-4 text-sm font-medium text-foreground">
+                           {getInvoiceOrganization(invoice.organization).name}
+                         </td>
                           <td className="py-3 px-4 text-sm text-foreground">{invoice.dated}</td>
                           <td className="py-3 px-4 text-sm text-foreground">{invoice.buyerName || '—'}</td>
                           <td className="py-3 px-4 text-sm text-foreground">{invoice.consigneeName || '—'}</td>
