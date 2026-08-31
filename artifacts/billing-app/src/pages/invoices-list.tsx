@@ -10,40 +10,134 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { InvoiceDocument } from '@/components/invoice-document';
+import type { InvoiceOrganization } from '@workspace/api-client-react';
 import {
   CheckSquare,
   ChevronRight,
   FileText,
+  Filter,
   Loader2,
   Plus,
   Printer,
+  RotateCcw,
   Search,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
+
+type OrganizationFilter = InvoiceOrganization | 'all';
+
+function parseInvoiceDate(value: string): Date | null {
+  const match = value.trim().match(
+    /^(\d{1,2})(?:ST|ND|RD|TH)?\s+([A-Z]+)\s+(\d{4})$/i,
+  );
+  if (!match) return null;
+
+  const month = [
+    'JANUARY',
+    'FEBRUARY',
+    'MARCH',
+    'APRIL',
+    'MAY',
+    'JUNE',
+    'JULY',
+    'AUGUST',
+    'SEPTEMBER',
+    'OCTOBER',
+    'NOVEMBER',
+    'DECEMBER',
+  ].indexOf(match[2].toUpperCase());
+  if (month < 0) return null;
+
+  const date = new Date(Number(match[3]), month, Number(match[1]));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatCurrency(amount: number): string {
+  return `₹${amount.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
 
 export default function InvoicesList() {
   const { data: invoices, isLoading } = useListInvoices();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [organizationFilter, setOrganizationFilter] =
+    useState<OrganizationFilter>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [amountMin, setAmountMin] = useState('');
+  const [amountMax, setAmountMax] = useState('');
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [isPreparingPrint, setIsPreparingPrint] = useState(false);
   const [printInvoices, setPrintInvoices] = useState<Invoice[]>([]);
 
+  const hasAdvancedFilters = Boolean(
+    organizationFilter !== 'all' ||
+      dateFrom ||
+      dateTo ||
+      amountMin ||
+      amountMax,
+  );
+  const hasActiveFilters = Boolean(searchQuery || hasAdvancedFilters);
+
   const filteredInvoices = useMemo(() => {
     const query = searchQuery.toLowerCase();
+    const from = dateFrom ? new Date(`${dateFrom}T00:00:00`) : null;
+    const to = dateTo ? new Date(`${dateTo}T23:59:59.999`) : null;
+    const min = amountMin === '' ? null : Number(amountMin);
+    const max = amountMax === '' ? null : Number(amountMax);
+
     return invoices?.filter((invoice) => (
-      invoice.invoiceNumber.toLowerCase().includes(query) ||
-      invoice.buyerName?.toLowerCase().includes(query) ||
-      invoice.consigneeName?.toLowerCase().includes(query)
+      (query === '' ||
+        invoice.invoiceNumber.toLowerCase().includes(query) ||
+        invoice.buyerName?.toLowerCase().includes(query) ||
+        invoice.consigneeName?.toLowerCase().includes(query)) &&
+      (organizationFilter === 'all' ||
+        invoice.organization === organizationFilter) &&
+      (() => {
+        if (!from && !to) return true;
+        const invoiceDate = parseInvoiceDate(invoice.dated);
+        if (!invoiceDate) return false;
+        return (!from || invoiceDate >= from) && (!to || invoiceDate <= to);
+      })() &&
+      (min === null || invoice.totalAmount >= min) &&
+      (max === null || invoice.totalAmount <= max)
     ));
-  }, [invoices, searchQuery]);
+  }, [
+    amountMax,
+    amountMin,
+    dateFrom,
+    dateTo,
+    invoices,
+    organizationFilter,
+    searchQuery,
+  ]);
 
   const visibleIds = filteredInvoices?.map((invoice) => invoice.id) ?? [];
   const allVisibleSelected =
     visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+  const selectedTotal = useMemo(
+    () =>
+      invoices
+        ?.filter((invoice) => selectedIds.has(invoice.id))
+        .reduce((total, invoice) => total + invoice.totalAmount, 0) ?? 0,
+    [invoices, selectedIds],
+  );
 
   const toggleSelection = (invoiceId: number) => {
     setSelectedIds((current) => {
@@ -86,8 +180,29 @@ export default function InvoicesList() {
     }
   };
 
+  const clearFilters = () => {
+    setSearchQuery('');
+    setOrganizationFilter('all');
+    setDateFrom('');
+    setDateTo('');
+    setAmountMin('');
+    setAmountMax('');
+    if (selectionMode) {
+      setSelectedIds(new Set());
+    }
+  };
+
+  const handleAdvancedFilterChange = (
+    update: () => void,
+  ) => {
+    update();
+    if (selectionMode) {
+      setSelectedIds(new Set());
+    }
+  };
+
   const handlePrintSelected = async () => {
-    if (!filteredInvoices || selectedIds.size === 0) {
+    if (!invoices || selectedIds.size === 0) {
       toast({
         title: 'Select invoices to print',
         description: 'Choose at least one invoice before printing.',
@@ -96,13 +211,13 @@ export default function InvoicesList() {
       return;
     }
 
-    const selectedInvoices = filteredInvoices.filter((invoice) =>
+    const selectedInvoices = invoices.filter((invoice) =>
       selectedIds.has(invoice.id),
     );
     if (selectedInvoices.length === 0) {
       toast({
-        title: 'No visible invoices selected',
-        description: 'Clear the search or select an invoice from the current list.',
+        title: 'No invoices selected',
+        description: 'Choose at least one invoice before printing.',
         variant: 'destructive',
       });
       return;
@@ -264,23 +379,160 @@ export default function InvoicesList() {
           </div>
         </div>
 
-        <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search invoices..."
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            className="pl-9 h-9"
-            data-testid="input-search"
-          />
+         <div className="flex flex-col sm:flex-row gap-2">
+           <div className="relative flex-1 max-w-md">
+             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+             <Input
+               type="search"
+               placeholder="Search invoices..."
+               value={searchQuery}
+               onChange={(e) => handleSearchChange(e.target.value)}
+               className="pl-9 h-9"
+               data-testid="input-search"
+             />
+           </div>
+           <Button
+             type="button"
+             variant={showAdvancedFilters ? 'secondary' : 'outline'}
+             size="sm"
+             onClick={() => setShowAdvancedFilters((visible) => !visible)}
+             className="w-full sm:w-auto"
+             data-testid="button-advanced-filters"
+           >
+             <SlidersHorizontal className="w-4 h-4 mr-2" />
+             Advanced filters
+             {hasAdvancedFilters && (
+               <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
+                 {[
+                   organizationFilter !== 'all',
+                   Boolean(dateFrom || dateTo),
+                   Boolean(amountMin || amountMax),
+                 ].filter(Boolean).length}
+               </span>
+             )}
+           </Button>
         </div>
+
+         {showAdvancedFilters && (
+           <Card className="border-dashed border-card-border bg-card/70">
+             <CardContent className="p-4 md:p-5">
+               <div className="mb-4 flex items-center justify-between gap-3">
+                 <div className="flex items-center gap-2">
+                   <Filter className="h-4 w-4 text-primary" />
+                   <p className="text-sm font-semibold">Filter invoices</p>
+                 </div>
+                 {hasActiveFilters && (
+                   <Button
+                     type="button"
+                     variant="ghost"
+                     size="sm"
+                     onClick={clearFilters}
+                     className="h-8 text-xs text-muted-foreground"
+                     data-testid="button-clear-filters"
+                   >
+                     <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                     Clear filters
+                   </Button>
+                 )}
+               </div>
+               <div className="grid gap-4 md:grid-cols-3">
+                 <div className="space-y-2">
+                   <Label htmlFor="filter-organization">Issuing organization</Label>
+                   <Select
+                     value={organizationFilter}
+                     onValueChange={(value) =>
+                       handleAdvancedFilterChange(() =>
+                         setOrganizationFilter(value as OrganizationFilter),
+                       )
+                     }
+                   >
+                     <SelectTrigger id="filter-organization" data-testid="select-filter-organization">
+                       <SelectValue placeholder="All organizations" />
+                     </SelectTrigger>
+                     <SelectContent>
+                       <SelectItem value="all">All organizations</SelectItem>
+                       <SelectItem value="naye_haveli">Naye Haveli</SelectItem>
+                       <SelectItem value="arindam_mondal">Arindam Mondal</SelectItem>
+                     </SelectContent>
+                   </Select>
+                 </div>
+                 <div className="space-y-2">
+                   <Label>Date range</Label>
+                   <div className="grid grid-cols-2 gap-2">
+                     <Input
+                       type="date"
+                       aria-label="Filter invoices from date"
+                       value={dateFrom}
+                       onChange={(e) =>
+                         handleAdvancedFilterChange(() =>
+                           setDateFrom(e.target.value),
+                         )
+                       }
+                       data-testid="input-filter-date-from"
+                     />
+                     <Input
+                       type="date"
+                       aria-label="Filter invoices to date"
+                       value={dateTo}
+                       onChange={(e) =>
+                         handleAdvancedFilterChange(() =>
+                           setDateTo(e.target.value),
+                         )
+                       }
+                       data-testid="input-filter-date-to"
+                     />
+                   </div>
+                 </div>
+                 <div className="space-y-2">
+                   <Label>Amount range</Label>
+                   <div className="grid grid-cols-2 gap-2">
+                     <Input
+                       type="number"
+                       min="0"
+                       step="0.01"
+                       placeholder="Min ₹"
+                       aria-label="Minimum invoice amount"
+                       value={amountMin}
+                       onChange={(e) =>
+                         handleAdvancedFilterChange(() =>
+                           setAmountMin(e.target.value),
+                         )
+                       }
+                       data-testid="input-filter-amount-min"
+                     />
+                     <Input
+                       type="number"
+                       min="0"
+                       step="0.01"
+                       placeholder="Max ₹"
+                       aria-label="Maximum invoice amount"
+                       value={amountMax}
+                       onChange={(e) =>
+                         handleAdvancedFilterChange(() =>
+                           setAmountMax(e.target.value),
+                         )
+                       }
+                       data-testid="input-filter-amount-max"
+                     />
+                   </div>
+                 </div>
+               </div>
+             </CardContent>
+           </Card>
+         )}
 
         <Card className="border-card-border bg-card">
           <CardHeader className="p-4 md:p-6 flex flex-row items-center justify-between gap-3">
-            <CardTitle className="text-lg md:text-xl font-serif">All Invoices</CardTitle>
+             <CardTitle className="text-lg md:text-xl font-serif">
+               All Invoices
+               {hasActiveFilters && (
+                 <span className="ml-2 text-xs font-normal text-muted-foreground">
+                   {filteredInvoices?.length ?? 0} of {invoices?.length ?? 0}
+                 </span>
+               )}
+             </CardTitle>
             {selectionMode && (
-              <div className="flex items-center gap-2 text-xs md:text-sm text-muted-foreground">
+               <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs md:text-sm text-muted-foreground">
                 <button
                   type="button"
                   onClick={toggleSelectVisible}
@@ -293,6 +545,9 @@ export default function InvoicesList() {
                 <span aria-live="polite">
                   {selectedIds.size} selected
                 </span>
+                 <span className="font-semibold text-foreground" aria-live="polite">
+                   Total: {formatCurrency(selectedTotal)}
+                 </span>
               </div>
             )}
           </CardHeader>
@@ -301,9 +556,11 @@ export default function InvoicesList() {
               <div className="text-center py-10 px-4">
                 <FileText className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
                 <p className="text-muted-foreground mb-3 text-sm">
-                  {searchQuery ? 'No invoices found matching your search' : 'No invoices yet'}
+                   {hasActiveFilters
+                     ? 'No invoices match the current filters'
+                     : 'No invoices yet'}
                 </p>
-                {!searchQuery && (
+                 {!hasActiveFilters && (
                   <Link href="/invoices/new" className="text-primary hover:underline font-medium text-sm">
                     Create your first invoice
                   </Link>
@@ -338,7 +595,7 @@ export default function InvoicesList() {
                             </div>
                           </div>
                           <p className="font-semibold text-sm text-foreground flex-shrink-0">
-                            ₹{invoice.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                             {formatCurrency(invoice.totalAmount)}
                           </p>
                         </div>
                       </label>
@@ -421,7 +678,7 @@ export default function InvoicesList() {
                           <td className="py-3 px-4 text-sm text-foreground">{invoice.buyerName || '—'}</td>
                           <td className="py-3 px-4 text-sm text-foreground">{invoice.consigneeName || '—'}</td>
                           <td className="py-3 px-4 text-right font-semibold text-foreground">
-                            ₹{invoice.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                             {formatCurrency(invoice.totalAmount)}
                           </td>
                           <td className="py-3 px-4 text-center">
                             <Link href={`/invoices/${invoice.id}`}>
