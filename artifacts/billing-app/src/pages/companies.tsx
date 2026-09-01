@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { getInvoiceOrganization } from '@/lib/invoice-organizations';
+import { useAuth } from '@/lib/auth';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -48,6 +49,8 @@ export default function CompaniesPage() {
   const createCompany = useCreateCompany();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [showForm, setShowForm] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
   const [signature, setSignature] = useState<File | null>(null);
@@ -130,13 +133,15 @@ export default function CompaniesPage() {
             <h1 className="text-2xl md:text-4xl font-serif font-bold">Companies</h1>
             <p className="text-sm text-muted-foreground">Manage invoice issuers and their branding.</p>
           </div>
-          <Button onClick={() => setShowForm((value) => !value)}>
-            <Plus className="mr-2 h-4 w-4" />
-            {showForm ? 'Close form' : 'Add company'}
-          </Button>
+          {isAdmin && (
+            <Button onClick={() => setShowForm((value) => !value)}>
+              <Plus className="mr-2 h-4 w-4" />
+              {showForm ? 'Close form' : 'Add company'}
+            </Button>
+          )}
         </div>
 
-        {showForm && (
+        {isAdmin && showForm && (
           <Card>
             <CardHeader><CardTitle className="font-serif">New company</CardTitle></CardHeader>
             <CardContent>

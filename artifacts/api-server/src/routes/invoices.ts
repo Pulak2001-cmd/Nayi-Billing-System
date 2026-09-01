@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, desc, sql } from "drizzle-orm";
+import { and, eq, desc, inArray, sql } from "drizzle-orm";
 import multer from "multer";
 import { randomUUID } from "node:crypto";
 import { open, readFile, unlink } from "node:fs/promises";
@@ -19,6 +19,7 @@ import {
   findCompany,
   normalizeCompany,
 } from "../lib/company-data";
+import { canAccessCompany, type AuthUser } from "../lib/auth";
 
 const router: IRouter = Router();
 const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
@@ -464,12 +465,15 @@ function normalizeInvoice(inv: any): any {
 }
 
 // Helper: build full invoice with items
-async function getInvoiceWithItems(id: number) {
+async function getInvoiceWithItems(id: number, user?: AuthUser) {
   await ensureDefaultCompanies();
   const invoice = await db.query.invoicesTable.findFirst({
     where: eq(invoicesTable.id, id),
     with: { items: true, company: true },
   });
+  if (invoice && user && !(await canAccessCompany(user, invoice.organization))) {
+    return null;
+  }
   return invoice ? normalizeInvoice(invoice) : null;
 }
 
@@ -663,6 +667,7 @@ function currentFinancialYear(): string {
 
 // GET /invoices/next-number — must be before /invoices/:id
 router.get("/invoices/next-number", async (req, res): Promise<void> => {
+  const user = res.locals.authUser as AuthUser;
   const organizationQuery = Array.isArray(req.query.organization)
     ? req.query.organization[0]
     : req.query.organization;
@@ -673,6 +678,10 @@ router.get("/invoices/next-number", async (req, res): Promise<void> => {
   const company = await findCompany(organization);
   if (!company) {
     res.status(400).json({ error: "Invalid invoice organization" });
+    return;
+  }
+  if (!(await canAccessCompany(user, organization))) {
+    res.status(403).json({ error: "You do not have access to this company." });
     return;
   }
 
@@ -708,8 +717,13 @@ router.get("/invoices/next-number", async (req, res): Promise<void> => {
 
 // GET /invoices
 router.get("/invoices", async (req, res): Promise<void> => {
+  const user = res.locals.authUser as AuthUser;
   await ensureDefaultCompanies();
   const invoices = await db.query.invoicesTable.findMany({
+    where:
+      user.role === "admin"
+        ? undefined
+        : inArray(invoicesTable.organization, user.companyKeys),
     orderBy: [desc(invoicesTable.createdAt)],
     with: { items: true, company: true },
   });
@@ -718,16 +732,22 @@ router.get("/invoices", async (req, res): Promise<void> => {
 
 // GET /invoices/stats — must be before /invoices/:id
 router.get("/invoices/stats", async (req, res): Promise<void> => {
+  const user = res.locals.authUser as AuthUser;
   await ensureDefaultCompanies();
   const now = new Date();
   const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const companyAccessFilter =
+    user.role === "admin"
+      ? undefined
+      : inArray(invoicesTable.organization, user.companyKeys);
 
   const [totals] = await db
     .select({
       totalInvoices: sql<number>`count(*)::int`,
       totalRevenue: sql<number>`coalesce(sum(${invoicesTable.totalAmount}), 0)::float`,
     })
-    .from(invoicesTable);
+    .from(invoicesTable)
+    .where(companyAccessFilter);
 
   const [monthTotals] = await db
     .select({
@@ -735,9 +755,14 @@ router.get("/invoices/stats", async (req, res): Promise<void> => {
       thisMonthRevenue: sql<number>`coalesce(sum(${invoicesTable.totalAmount}), 0)::float`,
     })
     .from(invoicesTable)
-    .where(sql`${invoicesTable.createdAt} >= ${firstOfMonth}`);
+    .where(
+      companyAccessFilter
+        ? and(companyAccessFilter, sql`${invoicesTable.createdAt} >= ${firstOfMonth}`)
+        : sql`${invoicesTable.createdAt} >= ${firstOfMonth}`,
+    );
 
   const recentInvoicesRaw = await db.query.invoicesTable.findMany({
+    where: companyAccessFilter,
     orderBy: [desc(invoicesTable.createdAt)],
     limit: 5,
     with: { items: true, company: true },
@@ -754,17 +779,19 @@ router.get("/invoices/stats", async (req, res): Promise<void> => {
 
 // GET /invoices/:id
 router.get("/invoices/:id", async (req, res): Promise<void> => {
+  const user = res.locals.authUser as AuthUser;
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const invoice = await getInvoiceWithItems(id);
+  const invoice = await getInvoiceWithItems(id, user);
   if (!invoice) { res.status(404).json({ error: "Invoice not found" }); return; }
   res.json(invoice);
 });
 
 // POST /invoices
 router.post("/invoices", async (req, res): Promise<void> => {
+  const user = res.locals.authUser as AuthUser;
   const parsed = CreateInvoiceBody.safeParse(req.body);
   if (!parsed.success) {
     req.log.warn({ errors: parsed.error.message }, "Invalid invoice body");
@@ -776,6 +803,10 @@ router.post("/invoices", async (req, res): Promise<void> => {
   const company = await findCompany(invoiceData.organization);
   if (!company) {
     res.status(400).json({ error: "Please select a valid company." });
+    return;
+  }
+  if (!(await canAccessCompany(user, invoiceData.organization))) {
+    res.status(403).json({ error: "You do not have access to this company." });
     return;
   }
   const canonicalItems = canonicalizeInvoiceItems(items);
@@ -881,7 +912,7 @@ router.post("/invoices", async (req, res): Promise<void> => {
         "Returning existing invoice for repeated create request",
       );
     }
-    const created = await getInvoiceWithItems(newInvoiceId.invoiceId);
+    const created = await getInvoiceWithItems(newInvoiceId.invoiceId, user);
     res.status(201).json(created);
   } catch (error) {
     if (error instanceof DuplicateInvoiceNumberError || isUniqueViolation(error)) {
@@ -897,6 +928,7 @@ router.post("/invoices", async (req, res): Promise<void> => {
 
 // PATCH /invoices/:id
 router.patch("/invoices/:id", async (req, res): Promise<void> => {
+  const user = res.locals.authUser as AuthUser;
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(rawId, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -908,9 +940,19 @@ router.patch("/invoices/:id", async (req, res): Promise<void> => {
   }
 
   const existing = await db.query.invoicesTable.findFirst({ where: eq(invoicesTable.id, id) });
-  if (!existing) { res.status(404).json({ error: "Invoice not found" }); return; }
+  if (!existing || !(await canAccessCompany(user, existing.organization))) {
+    res.status(404).json({ error: "Invoice not found" });
+    return;
+  }
 
   const { items, ...invoiceData } = bodyParsed.data;
+  if (
+    invoiceData.organization !== undefined &&
+    !(await canAccessCompany(user, invoiceData.organization))
+  ) {
+    res.status(403).json({ error: "You do not have access to this company." });
+    return;
+  }
   const updatePayload: Partial<typeof invoicesTable.$inferInsert> = { ...invoiceData };
   const canonicalItems =
     items === undefined ? undefined : canonicalizeInvoiceItems(items);
@@ -971,18 +1013,22 @@ router.patch("/invoices/:id", async (req, res): Promise<void> => {
     throw error;
   }
 
-  const updated = await getInvoiceWithItems(id);
+  const updated = await getInvoiceWithItems(id, user);
   res.json(updated);
 });
 
 // DELETE /invoices/:id
 router.delete("/invoices/:id", async (req, res): Promise<void> => {
+  const user = res.locals.authUser as AuthUser;
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const existing = await db.query.invoicesTable.findFirst({ where: eq(invoicesTable.id, id) });
-  if (!existing) { res.status(404).json({ error: "Invoice not found" }); return; }
+  if (!existing || !(await canAccessCompany(user, existing.organization))) {
+    res.status(404).json({ error: "Invoice not found" });
+    return;
+  }
 
   await db.delete(invoicesTable).where(eq(invoicesTable.id, id));
   res.status(204).send();

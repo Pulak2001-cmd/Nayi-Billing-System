@@ -8,6 +8,9 @@ import InvoiceForm from '@/pages/invoice-form';
 import InvoiceDetail from '@/pages/invoice-detail';
 import InvoiceEdit from '@/pages/invoice-edit';
 import CompaniesPage from '@/pages/companies';
+import AdminUsersPage from '@/pages/admin-users';
+import LoginPage from '@/pages/login';
+import { AuthProvider, useAuth } from '@/lib/auth';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
 
 const queryClient = new QueryClient();
@@ -21,6 +24,7 @@ function Router() {
       <Route path="/invoices/:id/edit" component={InvoiceEdit} />
       <Route path="/invoices/:id" component={InvoiceDetail} />
       <Route path="/companies" component={CompaniesPage} />
+      <Route path="/admin/users" component={AdminUsersPage} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -30,13 +34,27 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-          <Router />
-        </WouterRouter>
+        <AuthProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+            <AuthenticatedApp />
+          </WouterRouter>
+        </AuthProvider>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
   );
+}
+
+function AuthenticatedApp() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-background">
+        <p className="text-sm text-muted-foreground">Loading secure workspace…</p>
+      </main>
+    );
+  }
+  return user ? <Router /> : <LoginPage />;
 }
 
 export default App;

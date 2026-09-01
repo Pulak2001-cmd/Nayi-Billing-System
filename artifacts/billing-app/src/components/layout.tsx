@@ -1,8 +1,18 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { LayoutDashboard, FileText, Plus, Menu, X, Building2 } from 'lucide-react';
+import {
+  Building2,
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Plus,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import logoImg from '@/assets/logo.png';
+import { useAuth } from '@/lib/auth';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -10,13 +20,23 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
+  const [, setLocation] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user, logout } = useAuth();
 
   const navItems = [
     { path: '/', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/invoices', label: 'Invoices', icon: FileText },
     { path: '/companies', label: 'Companies', icon: Building2 },
+    ...(user?.role === 'admin'
+      ? [{ path: '/admin/users', label: 'Admin Panel', icon: ShieldCheck }]
+      : []),
   ];
+
+  async function handleLogout() {
+    await logout();
+    setLocation('/login');
+  }
 
   return (
     <div className="flex min-h-[100dvh] bg-background">
@@ -73,6 +93,19 @@ export function Layout({ children }: LayoutProps) {
             <p className="font-mono">GSTIN: [GST Number]</p>
           </div>
         </div>
+        <div className="p-4 border-t border-sidebar-border space-y-2">
+          <p className="truncate text-xs text-sidebar-foreground/60">
+            Signed in as <span className="font-semibold text-sidebar-foreground/80">{user?.username}</span>
+          </p>
+          <Button
+            variant="ghost"
+            className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent"
+            onClick={handleLogout}
+          >
+            <LogOut className="mr-2 h-4 w-4" />
+            Sign out
+          </Button>
+        </div>
       </aside>
 
       {/* ── MOBILE HEADER ── */}
@@ -94,6 +127,14 @@ export function Layout({ children }: LayoutProps) {
             aria-label="Toggle menu"
           >
             {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+          <button
+            onClick={handleLogout}
+            className="text-sidebar-foreground p-1 rounded"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <LogOut className="w-5 h-5" />
           </button>
         </div>
       </div>

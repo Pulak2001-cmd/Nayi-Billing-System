@@ -5,10 +5,11 @@ import {
   getCompanyAsset,
   pipeCompanyAsset,
 } from "../lib/object-storage";
+import { requireAdmin } from "../lib/auth";
 
 const router: IRouter = Router();
 
-router.post("/storage/uploads/request-url", async (req, res): Promise<void> => {
+router.post("/storage/uploads/request-url", requireAdmin, async (req, res): Promise<void> => {
   const parsed = RequestUploadUrlBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Use a PNG, JPEG, or WebP image up to 5 MB." });

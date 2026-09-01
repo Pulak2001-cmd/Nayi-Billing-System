@@ -15,9 +15,28 @@ export interface HealthStatus {
   status: string;
 }
 
-export interface ErrorResponse {
-  error: string;
+export type AuthUserRole = typeof AuthUserRole[keyof typeof AuthUserRole];
+
+
+export const AuthUserRole = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  role: AuthUserRole;
+  companyKeys: string[];
 }
+
+export type AdminUserRole = typeof AdminUserRole[keyof typeof AdminUserRole];
+
+
+export const AdminUserRole = {
+  admin: 'admin',
+  user: 'user',
+} as const;
 
 export interface Company {
   key: string;
@@ -42,6 +61,51 @@ export interface Company {
   primaryColor: string;
   accentColor: string;
   createdAt: string;
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  role: AdminUserRole;
+  companyKeys: string[];
+  companies: Company[];
+  createdAt: string;
+}
+
+export interface LoginInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  password: string;
+}
+
+export interface CreateUserInput {
+  /**
+     * @minLength 3
+     * @maxLength 80
+     * @pattern ^[A-Za-z0-9._-]+$
+     */
+  username: string;
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  password: string;
+  companyKeys: string[];
+}
+
+export interface AuthMessage {
+  message: string;
+}
+
+export interface ErrorResponse {
+  error: string;
 }
 
 export interface CompanyInput {

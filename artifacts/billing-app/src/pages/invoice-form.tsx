@@ -101,6 +101,12 @@ export default function InvoiceForm() {
       setInvoiceNumber(nextNumberData.invoiceNumber);
     }
   }, [nextNumberData?.invoiceNumber]);
+
+  useEffect(() => {
+    if (companies.length > 0 && !companies.some((company) => company.key === organization)) {
+      setOrganization(companies[0].key as InvoiceOrganization);
+    }
+  }, [companies, organization]);
   const [datedISO, setDatedISO] = useState(todayISO());
   const [consigneeName, setConsigneeName] = useState('THE DISTRICT MAGISTRATE');
   const [consigneeAddress, setConsigneeAddress] = useState('COLLECTORATE BUILDING, BERHAMPORE MURSHIDABAD');

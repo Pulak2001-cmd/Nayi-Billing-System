@@ -5,6 +5,7 @@ import {
   listCompanyRows,
   normalizeCompany,
 } from "../lib/company-data";
+import { requireAdmin, type AuthUser } from "../lib/auth";
 
 const router: IRouter = Router();
 
@@ -28,11 +29,16 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 router.get("/companies", async (_req, res) => {
+  const user = res.locals.authUser as AuthUser;
   const rows = await listCompanyRows();
-  res.json(rows.map(normalizeCompany));
+  const visibleRows =
+    user.role === "admin"
+      ? rows
+      : rows.filter((company) => user.companyKeys.includes(company.key));
+  res.json(visibleRows.map(normalizeCompany));
 });
 
-router.post("/companies", async (req, res): Promise<void> => {
+router.post("/companies", requireAdmin, async (req, res): Promise<void> => {
   const parsed = CreateCompanyBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Please complete every company field." });

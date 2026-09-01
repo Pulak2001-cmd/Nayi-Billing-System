@@ -16,6 +16,10 @@ tags:
     description: Issuing company operations
   - name: storage
     description: Company asset storage operations
+  - name: auth
+    description: First-party username and password authentication
+  - name: admin
+    description: Administrator user and company access management
 paths:
   /healthz:
     get:
@@ -30,6 +34,107 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Log in with a username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: Get the current session user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Log out the current session
+      responses:
+        "200":
+          description: Session ended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMessage"
+
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [admin]
+      summary: List users and their company access
+      responses:
+        "200":
+          description: Users and assigned companies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+    post:
+      operationId: createUser
+      tags: [admin]
+      summary: Create a user with selected company access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserInput"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+        "400":
+          description: Invalid user data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Username already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /invoices:
     get:
@@ -332,6 +437,99 @@ components:
           type: string
       required:
         - status
+
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: number
+        username:
+          type: string
+        role:
+          type: string
+          enum: [admin, user]
+        companyKeys:
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - username
+        - role
+        - companyKeys
+
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: number
+        username:
+          type: string
+        role:
+          type: string
+          enum: [admin, user]
+        companyKeys:
+          type: array
+          items:
+            type: string
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Company"
+        createdAt:
+          type: string
+      required:
+        - id
+        - username
+        - role
+        - companyKeys
+        - companies
+        - createdAt
+
+    LoginInput:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 80
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - username
+        - password
+
+    CreateUserInput:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 80
+          pattern: "^[A-Za-z0-9._-]+$"
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        companyKeys:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+      required:
+        - username
+        - password
+        - companyKeys
+
+    AuthMessage:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
 
     ErrorResponse:
       type: object
