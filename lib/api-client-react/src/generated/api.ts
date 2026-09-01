@@ -41,6 +41,7 @@ import type {
   OrderPdfImportInput,
   OrderPdfImportResponse,
   RequestUploadUrlInput,
+  UpdateUserCompanyAccessInput,
   UploadUrlTicket
 } from './api.schemas';
 
@@ -586,6 +587,78 @@ export const useChangeUserPassword = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getChangeUserPasswordMutationOptions(options));
+    }
+
+export const getUpdateUserCompanyAccessUrl = (userId: number,) => {
+
+
+
+
+  return `/api/admin/users/${userId}/companies`
+}
+
+/**
+ * @summary Update a user's company access
+ */
+export const updateUserCompanyAccess = async (userId: number,
+    updateUserCompanyAccessInput: UpdateUserCompanyAccessInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminUser> => {
+
+  return customFetch<AdminUser>(getUpdateUserCompanyAccessUrl(userId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateUserCompanyAccessInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateUserCompanyAccessMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUserCompanyAccess>>, TError,{userId: number;data: BodyType<UpdateUserCompanyAccessInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateUserCompanyAccess>>, TError,{userId: number;data: BodyType<UpdateUserCompanyAccessInput>}, TContext> => {
+
+const mutationKey = ['updateUserCompanyAccess'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateUserCompanyAccess>>, {userId: number;data: BodyType<UpdateUserCompanyAccessInput>}> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  updateUserCompanyAccess(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateUserCompanyAccessMutationResult = NonNullable<Awaited<ReturnType<typeof updateUserCompanyAccess>>>
+    export type UpdateUserCompanyAccessMutationBody = BodyType<UpdateUserCompanyAccessInput>
+    export type UpdateUserCompanyAccessMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Update a user's company access
+ */
+export const useUpdateUserCompanyAccess = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUserCompanyAccess>>, TError,{userId: number;data: BodyType<UpdateUserCompanyAccessInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateUserCompanyAccess>>,
+        TError,
+        {userId: number;data: BodyType<UpdateUserCompanyAccessInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateUserCompanyAccessMutationOptions(options));
     }
 
 export const getListInvoicesUrl = () => {

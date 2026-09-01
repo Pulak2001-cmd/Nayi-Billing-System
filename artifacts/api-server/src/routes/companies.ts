@@ -1,11 +1,11 @@
 import { Router, type IRouter } from "express";
 import { CreateCompanyBody } from "@workspace/api-zod";
-import { companiesTable, db } from "@workspace/db";
+import { companiesTable, db, userCompanyAccessTable } from "@workspace/db";
 import {
   listCompanyRows,
   normalizeCompany,
 } from "../lib/company-data";
-import { requireAdmin, type AuthUser } from "../lib/auth";
+import { type AuthUser } from "../lib/auth";
 
 const router: IRouter = Router();
 
@@ -38,7 +38,7 @@ router.get("/companies", async (_req, res) => {
   res.json(visibleRows.map(normalizeCompany));
 });
 
-router.post("/companies", requireAdmin, async (req, res): Promise<void> => {
+router.post("/companies", async (req, res): Promise<void> => {
   const parsed = CreateCompanyBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Please complete every company field." });
@@ -56,21 +56,32 @@ router.post("/companies", requireAdmin, async (req, res): Promise<void> => {
   }
 
   try {
-    const [created] = await db
-      .insert(companiesTable)
-      .values({
-        key: slugify(input.name),
-        name: input.name.trim(),
-        address: input.address.trim(),
-        gstin: input.gstin.trim().toUpperCase(),
-        accountNumber: input.accountNumber.trim(),
-        ifscCode: input.ifscCode.trim().toUpperCase(),
-        bankName: input.bankName.trim(),
-        invoicePrefix: input.invoicePrefix.trim().toUpperCase(),
-        logoPath,
-        signaturePath,
-      })
-      .returning();
+    const creator = res.locals.authUser as AuthUser;
+    const created = await db.transaction(async (tx) => {
+      const [company] = await tx
+        .insert(companiesTable)
+        .values({
+          key: slugify(input.name),
+          name: input.name.trim(),
+          address: input.address.trim(),
+          gstin: input.gstin.trim().toUpperCase(),
+          accountNumber: input.accountNumber.trim(),
+          ifscCode: input.ifscCode.trim().toUpperCase(),
+          bankName: input.bankName.trim(),
+          invoicePrefix: input.invoicePrefix.trim().toUpperCase(),
+          logoPath,
+          signaturePath,
+        })
+        .returning();
+      if (!company) throw new Error("Company creation did not return a company.");
+      if (creator.role !== "admin") {
+        await tx.insert(userCompanyAccessTable).values({
+          userId: creator.id,
+          companyKey: company.key,
+        });
+      }
+      return company;
+    });
     res.status(201).json(normalizeCompany(created));
   } catch (error) {
     if (isUniqueViolation(error)) {

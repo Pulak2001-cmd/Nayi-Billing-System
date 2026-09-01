@@ -1,6 +1,10 @@
 import { Router, type IRouter } from "express";
 import { asc, eq, inArray } from "drizzle-orm";
-import { ChangeUserPasswordBody, CreateUserBody } from "@workspace/api-zod";
+import {
+  ChangeUserPasswordBody,
+  CreateUserBody,
+  UpdateUserCompanyAccessBody,
+} from "@workspace/api-zod";
 import {
   companiesTable,
   db,
@@ -174,6 +178,59 @@ router.patch("/admin/users/:userId/password", async (req, res): Promise<void> =>
   }
 
   res.json({ message: "Password changed successfully." });
+});
+
+router.patch("/admin/users/:userId/companies", async (req, res): Promise<void> => {
+  const userId = Number(req.params.userId);
+  const parsed = UpdateUserCompanyAccessBody.safeParse(req.body);
+  if (!Number.isInteger(userId) || userId <= 0 || !parsed.success) {
+    res.status(400).json({ error: "Choose a valid set of company access permissions." });
+    return;
+  }
+
+  const [targetUser] = await db
+    .select({ id: usersTable.id, role: usersTable.role })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId));
+  if (!targetUser) {
+    res.status(404).json({ error: "That user could not be found." });
+    return;
+  }
+  if (targetUser.role === "admin") {
+    res.status(400).json({ error: "Administrators already have access to every company." });
+    return;
+  }
+
+  const companyKeys = [...new Set(parsed.data.companyKeys.map((key) => key.trim()))];
+  const companies = await db
+    .select({ key: companiesTable.key })
+    .from(companiesTable)
+    .where(inArray(companiesTable.key, companyKeys));
+  if (companies.length !== companyKeys.length) {
+    res.status(400).json({ error: "One or more selected companies are invalid." });
+    return;
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(userCompanyAccessTable)
+      .where(eq(userCompanyAccessTable.userId, userId));
+    if (companyKeys.length > 0) {
+      await tx.insert(userCompanyAccessTable).values(
+        companyKeys.map((companyKey) => ({
+          userId,
+          companyKey,
+        })),
+      );
+    }
+  });
+
+  const updatedUser = (await getAdminUsers()).find((user) => user.id === userId);
+  if (!updatedUser) {
+    res.status(500).json({ error: "The user's access was updated but could not be loaded." });
+    return;
+  }
+  res.json(updatedUser);
 });
 
 export default router;

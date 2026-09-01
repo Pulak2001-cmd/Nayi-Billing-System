@@ -161,6 +161,46 @@ export const ChangeUserPasswordResponse = zod.object({
 
 
 /**
+ * @summary Update a user's company access
+ */
+export const UpdateUserCompanyAccessParams = zod.object({
+  "userId": zod.coerce.number()
+})
+
+export const UpdateUserCompanyAccessBody = zod.object({
+  "companyKeys": zod.array(zod.string())
+})
+
+export const UpdateUserCompanyAccessResponse = zod.object({
+  "id": zod.number(),
+  "username": zod.string(),
+  "role": zod.enum(['admin', 'user']),
+  "companyKeys": zod.array(zod.string()),
+  "companies": zod.array(zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
  * @summary List all invoices
  */
 export const listInvoicesResponseOrganizationMax = 80;

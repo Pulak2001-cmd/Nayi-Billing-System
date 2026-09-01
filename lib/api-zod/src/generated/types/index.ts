@@ -35,4 +35,5 @@ export * from './orderPdfImportItem';
 export * from './orderPdfImportResponse';
 export * from './requestUploadUrlInput';
 export * from './requestUploadUrlInputContentType';
+export * from './updateUserCompanyAccessInput';
 export * from './uploadUrlTicket';

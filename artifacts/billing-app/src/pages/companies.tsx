@@ -50,7 +50,6 @@ export default function CompaniesPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
   const [showForm, setShowForm] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
   const [signature, setSignature] = useState<File | null>(null);
@@ -133,7 +132,7 @@ export default function CompaniesPage() {
             <h1 className="text-2xl md:text-4xl font-serif font-bold">Companies</h1>
             <p className="text-sm text-muted-foreground">Manage invoice issuers and their branding.</p>
           </div>
-          {isAdmin && (
+          {user && (
             <Button onClick={() => setShowForm((value) => !value)}>
               <Plus className="mr-2 h-4 w-4" />
               {showForm ? 'Close form' : 'Add company'}
@@ -141,7 +140,7 @@ export default function CompaniesPage() {
           )}
         </div>
 
-        {isAdmin && showForm && (
+        {user && showForm && (
           <Card>
             <CardHeader><CardTitle className="font-serif">New company</CardTitle></CardHeader>
             <CardContent>

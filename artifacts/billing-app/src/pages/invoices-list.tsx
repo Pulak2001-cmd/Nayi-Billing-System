@@ -23,8 +23,15 @@ import { InvoiceDocument } from '@/components/invoice-document';
 import { getInvoiceOrganization } from '@/lib/invoice-organizations';
 import type { InvoiceOrganization } from '@workspace/api-client-react';
 import {
+  ArrowDownUp,
   CheckSquare,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  ChevronDown,
+  ChevronUp,
+  Columns3,
+  Download,
   FileText,
   Filter,
   Loader2,
@@ -35,8 +42,34 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 type OrganizationFilter = InvoiceOrganization | 'all';
+type SortKey =
+  | 'invoiceNumber'
+  | 'organization'
+  | 'dated'
+  | 'buyerName'
+  | 'consigneeName'
+  | 'totalAmount'
+  | 'createdAt';
+type SortDirection = 'asc' | 'desc';
+type ColumnKey = 'company' | 'date' | 'buyer' | 'consignee' | 'amount';
+
+const columnLabels: Record<ColumnKey, string> = {
+  company: 'Company',
+  date: 'Date',
+  buyer: 'Buyer',
+  consignee: 'Consignee',
+  amount: 'Amount',
+};
 
 function parseInvoiceDate(value: string): Date | null {
   const match = value.trim().match(
@@ -86,6 +119,17 @@ export default function InvoicesList() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [isPreparingPrint, setIsPreparingPrint] = useState(false);
   const [printInvoices, setPrintInvoices] = useState<Invoice[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [sortKey, setSortKey] = useState<SortKey>('createdAt');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const [columnVisibility, setColumnVisibility] = useState<Record<ColumnKey, boolean>>({
+    company: true,
+    date: true,
+    buyer: true,
+    consignee: true,
+    amount: true,
+  });
 
   const hasAdvancedFilters = Boolean(
     organizationFilter !== 'all' ||
@@ -129,7 +173,48 @@ export default function InvoicesList() {
     searchQuery,
   ]);
 
-  const visibleIds = filteredInvoices?.map((invoice) => invoice.id) ?? [];
+  const sortedInvoices = useMemo(() => {
+    const sortValue = (invoice: Invoice): string | number => {
+      switch (sortKey) {
+        case 'invoiceNumber':
+          return invoice.invoiceNumber.toLowerCase();
+        case 'organization':
+          return getInvoiceOrganization(invoice.organization, invoice.company).name.toLowerCase();
+        case 'dated':
+          return parseInvoiceDate(invoice.dated)?.getTime() ?? 0;
+        case 'buyerName':
+          return invoice.buyerName?.toLowerCase() ?? '';
+        case 'consigneeName':
+          return invoice.consigneeName?.toLowerCase() ?? '';
+        case 'totalAmount':
+          return invoice.totalAmount;
+        case 'createdAt':
+          return new Date(invoice.createdAt).getTime();
+      }
+    };
+
+    return [...(filteredInvoices ?? [])].sort((left, right) => {
+      const leftValue = sortValue(left);
+      const rightValue = sortValue(right);
+      const comparison =
+        typeof leftValue === 'number' && typeof rightValue === 'number'
+          ? leftValue - rightValue
+          : String(leftValue).localeCompare(String(rightValue), undefined, {
+              numeric: true,
+              sensitivity: 'base',
+            });
+      return sortDirection === 'asc' ? comparison : -comparison;
+    });
+  }, [filteredInvoices, sortDirection, sortKey]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedInvoices.length / pageSize));
+  const pageInvoices = sortedInvoices.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+  const firstVisibleRow = sortedInvoices.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const lastVisibleRow = Math.min(currentPage * pageSize, sortedInvoices.length);
+  const visibleIds = pageInvoices.map((invoice) => invoice.id);
   const allVisibleSelected =
     visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
   const selectedTotal = useMemo(
@@ -176,6 +261,7 @@ export default function InvoicesList() {
 
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
+    setCurrentPage(1);
     if (selectionMode) {
       setSelectedIds(new Set());
     }
@@ -188,6 +274,7 @@ export default function InvoicesList() {
     setDateTo('');
     setAmountMin('');
     setAmountMax('');
+    setCurrentPage(1);
     if (selectionMode) {
       setSelectedIds(new Set());
     }
@@ -197,9 +284,64 @@ export default function InvoicesList() {
     update: () => void,
   ) => {
     update();
+    setCurrentPage(1);
     if (selectionMode) {
       setSelectedIds(new Set());
     }
+  };
+
+  useEffect(() => {
+    setCurrentPage((page) => Math.min(page, totalPages));
+  }, [totalPages]);
+
+  const handleSort = (nextKey: SortKey) => {
+    if (sortKey === nextKey) {
+      setSortDirection((direction) => (direction === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(nextKey);
+      setSortDirection(nextKey === 'createdAt' ? 'desc' : 'asc');
+    }
+    setCurrentPage(1);
+  };
+
+  const toggleColumn = (column: ColumnKey, visible: boolean) => {
+    setColumnVisibility((current) => ({ ...current, [column]: visible }));
+  };
+
+  const exportCsv = () => {
+    if (sortedInvoices.length === 0) {
+      toast({
+        title: 'No invoices to export',
+        description: 'Adjust the filters and try again.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const escapeCsv = (value: string | number) =>
+      `"${String(value).replaceAll('"', '""')}"`;
+    const rows = [
+      ['Invoice No.', 'Company', 'Date', 'Buyer', 'Consignee', 'Amount'],
+      ...sortedInvoices.map((invoice) => [
+        invoice.invoiceNumber,
+        getInvoiceOrganization(invoice.organization, invoice.company).name,
+        invoice.dated,
+        invoice.buyerName ?? '',
+        invoice.consigneeName ?? '',
+        invoice.totalAmount.toFixed(2),
+      ]),
+    ];
+    const csv = rows.map((row) => row.map(escapeCsv).join(',')).join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `naye-haveli-invoices-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast({
+      title: 'CSV exported',
+      description: `${sortedInvoices.length} invoice${sortedInvoices.length === 1 ? '' : 's'} exported.`,
+    });
   };
 
   const handlePrintSelected = async () => {
@@ -526,42 +668,68 @@ export default function InvoicesList() {
                    </div>
                  </div>
                </div>
-             </CardContent>
-           </Card>
+           </CardContent>
+         </Card>
          )}
 
         <Card className="border-card-border bg-card">
-          <CardHeader className="p-4 md:p-6 flex flex-row items-center justify-between gap-3">
+           <CardHeader className="p-4 md:p-6 flex flex-row items-center justify-between gap-3">
              <CardTitle className="text-lg md:text-xl font-serif">
                All Invoices
                {hasActiveFilters && (
                  <span className="ml-2 text-xs font-normal text-muted-foreground">
-                   {filteredInvoices?.length ?? 0} of {invoices?.length ?? 0}
+                    {sortedInvoices.length} of {invoices?.length ?? 0}
                  </span>
                )}
              </CardTitle>
-            {selectionMode && (
-               <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs md:text-sm text-muted-foreground">
-                <button
-                  type="button"
-                  onClick={toggleSelectVisible}
-                  className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-                  disabled={visibleIds.length === 0}
-                  data-testid="button-toggle-select-all"
-                >
-                  {allVisibleSelected ? 'Clear visible' : 'Select visible'}
-                </button>
-                <span aria-live="polite">
-                  {selectedIds.size} selected
-                </span>
-                 <span className="font-semibold text-foreground" aria-live="polite">
-                   Total: {formatCurrency(selectedTotal)}
-                 </span>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="sm">
+                    <Columns3 className="mr-2 h-4 w-4" />
+                    Columns
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {(Object.keys(columnLabels) as ColumnKey[]).map((column) => (
+                    <DropdownMenuCheckboxItem
+                      key={column}
+                      checked={columnVisibility[column]}
+                      onCheckedChange={(checked) => toggleColumn(column, checked === true)}
+                    >
+                      {columnLabels[column]}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button type="button" variant="outline" size="sm" onClick={exportCsv}>
+                <Download className="mr-2 h-4 w-4" />
+                <span className="hidden sm:inline">Export CSV</span>
+                <span className="sm:hidden">Export</span>
+              </Button>
+              {selectionMode && (
+                <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs md:text-sm text-muted-foreground">
+                  <button
+                    type="button"
+                    onClick={toggleSelectVisible}
+                    className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                    disabled={visibleIds.length === 0}
+                    data-testid="button-toggle-select-all"
+                  >
+                    {allVisibleSelected ? 'Clear page' : 'Select page'}
+                  </button>
+                  <span aria-live="polite">{selectedIds.size} selected</span>
+                  <span className="font-semibold text-foreground" aria-live="polite">
+                    Total: {formatCurrency(selectedTotal)}
+                  </span>
+                </div>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="p-0 md:p-6 md:pt-0">
-            {!filteredInvoices || filteredInvoices.length === 0 ? (
+             {sortedInvoices.length === 0 ? (
               <div className="text-center py-10 px-4">
                 <FileText className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
                 <p className="text-muted-foreground mb-3 text-sm">
@@ -578,7 +746,7 @@ export default function InvoicesList() {
             ) : (
               <>
                 <div className="md:hidden divide-y divide-border">
-                  {filteredInvoices.map((invoice) => (
+                   {pageInvoices.map((invoice) => (
                     selectionMode ? (
                       <label
                         key={invoice.id}
@@ -641,9 +809,9 @@ export default function InvoicesList() {
                   ))}
                 </div>
 
-                <div className="hidden md:block overflow-x-auto">
+                 <div className="hidden md:block max-h-[min(65vh,720px)] overflow-auto">
                   <table className="w-full">
-                    <thead>
+                     <thead className="sticky top-0 z-10 bg-card">
                       <tr className="border-b border-border">
                         {selectionMode && (
                           <th className="w-12 py-3 px-4 text-left">
@@ -657,17 +825,57 @@ export default function InvoicesList() {
                             />
                           </th>
                         )}
-                        <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Invoice No.</th>
-                         <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Company</th>
-                        <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Date</th>
-                        <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Buyer</th>
-                        <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">Consignee</th>
-                        <th className="text-right py-3 px-4 text-sm font-semibold text-muted-foreground">Amount</th>
+                         <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">
+                           <button type="button" onClick={() => handleSort('invoiceNumber')} className="inline-flex items-center gap-1 hover:text-foreground">
+                             Invoice No.
+                             {sortKey === 'invoiceNumber' ? (sortDirection === 'asc' ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />) : <ArrowDownUp className="h-3.5 w-3.5 opacity-50" />}
+                           </button>
+                         </th>
+                         {columnVisibility.company && (
+                           <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">
+                             <button type="button" onClick={() => handleSort('organization')} className="inline-flex items-center gap-1 hover:text-foreground">
+                               Company
+                               {sortKey === 'organization' ? (sortDirection === 'asc' ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />) : <ArrowDownUp className="h-3.5 w-3.5 opacity-50" />}
+                             </button>
+                           </th>
+                         )}
+                         {columnVisibility.date && (
+                           <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">
+                             <button type="button" onClick={() => handleSort('dated')} className="inline-flex items-center gap-1 hover:text-foreground">
+                               Date
+                               {sortKey === 'dated' ? (sortDirection === 'asc' ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />) : <ArrowDownUp className="h-3.5 w-3.5 opacity-50" />}
+                             </button>
+                           </th>
+                         )}
+                         {columnVisibility.buyer && (
+                           <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">
+                             <button type="button" onClick={() => handleSort('buyerName')} className="inline-flex items-center gap-1 hover:text-foreground">
+                               Buyer
+                               {sortKey === 'buyerName' ? (sortDirection === 'asc' ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />) : <ArrowDownUp className="h-3.5 w-3.5 opacity-50" />}
+                             </button>
+                           </th>
+                         )}
+                         {columnVisibility.consignee && (
+                           <th className="text-left py-3 px-4 text-sm font-semibold text-muted-foreground">
+                             <button type="button" onClick={() => handleSort('consigneeName')} className="inline-flex items-center gap-1 hover:text-foreground">
+                               Consignee
+                               {sortKey === 'consigneeName' ? (sortDirection === 'asc' ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />) : <ArrowDownUp className="h-3.5 w-3.5 opacity-50" />}
+                             </button>
+                           </th>
+                         )}
+                         {columnVisibility.amount && (
+                           <th className="text-right py-3 px-4 text-sm font-semibold text-muted-foreground">
+                             <button type="button" onClick={() => handleSort('totalAmount')} className="ml-auto inline-flex items-center gap-1 hover:text-foreground">
+                               Amount
+                               {sortKey === 'totalAmount' ? (sortDirection === 'asc' ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />) : <ArrowDownUp className="h-3.5 w-3.5 opacity-50" />}
+                             </button>
+                           </th>
+                         )}
                         <th className="text-center py-3 px-4 text-sm font-semibold text-muted-foreground">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredInvoices.map((invoice) => (
+                       {pageInvoices.map((invoice) => (
                         <tr
                           key={invoice.id}
                           className="border-b border-border hover:bg-muted/50 transition-colors"
@@ -690,15 +898,19 @@ export default function InvoicesList() {
                               {invoice.invoiceNumber}
                             </Link>
                           </td>
-                         <td className="py-3 px-4 text-sm font-medium text-foreground">
-                           {getInvoiceOrganization(invoice.organization, invoice.company).name}
-                         </td>
-                          <td className="py-3 px-4 text-sm text-foreground">{invoice.dated}</td>
-                          <td className="py-3 px-4 text-sm text-foreground">{invoice.buyerName || '—'}</td>
-                          <td className="py-3 px-4 text-sm text-foreground">{invoice.consigneeName || '—'}</td>
-                          <td className="py-3 px-4 text-right font-semibold text-foreground">
-                             {formatCurrency(invoice.totalAmount)}
-                          </td>
+                          {columnVisibility.company && (
+                            <td className="py-3 px-4 text-sm font-medium text-foreground">
+                              {getInvoiceOrganization(invoice.organization, invoice.company).name}
+                            </td>
+                          )}
+                          {columnVisibility.date && <td className="py-3 px-4 text-sm text-foreground">{invoice.dated}</td>}
+                          {columnVisibility.buyer && <td className="py-3 px-4 text-sm text-foreground">{invoice.buyerName || '—'}</td>}
+                          {columnVisibility.consignee && <td className="py-3 px-4 text-sm text-foreground">{invoice.consigneeName || '—'}</td>}
+                          {columnVisibility.amount && (
+                            <td className="py-3 px-4 text-right font-semibold text-foreground">
+                              {formatCurrency(invoice.totalAmount)}
+                            </td>
+                          )}
                           <td className="py-3 px-4 text-center">
                             <Link href={`/invoices/${invoice.id}`}>
                               <Button variant="outline" size="sm" data-testid={`button-view-${invoice.id}`}>
@@ -714,6 +926,87 @@ export default function InvoicesList() {
               </>
             )}
           </CardContent>
+           {sortedInvoices.length > 0 && (
+             <div className="flex flex-col gap-4 border-t border-border px-4 py-4 md:flex-row md:items-center md:justify-between md:px-6">
+               <div className="text-xs text-muted-foreground" aria-live="polite">
+                 Showing <span className="font-medium text-foreground">{firstVisibleRow}</span>–<span className="font-medium text-foreground">{lastVisibleRow}</span> of{' '}
+                 <span className="font-medium text-foreground">{sortedInvoices.length}</span> invoices
+                 {selectedIds.size > 0 && (
+                   <span className="ml-2 text-primary">· {selectedIds.size} selected</span>
+                 )}
+               </div>
+               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+                 <div className="flex items-center gap-2">
+                   <Label htmlFor="invoice-page-size" className="whitespace-nowrap text-xs text-muted-foreground">
+                     Rows per page
+                   </Label>
+                   <Select
+                     value={String(pageSize)}
+                     onValueChange={(value) => {
+                       setPageSize(Number(value));
+                       setCurrentPage(1);
+                     }}
+                   >
+                     <SelectTrigger id="invoice-page-size" className="h-8 w-[76px] text-xs">
+                       <SelectValue />
+                     </SelectTrigger>
+                     <SelectContent>
+                       {[10, 25, 50, 100].map((size) => (
+                         <SelectItem key={size} value={String(size)}>{size}</SelectItem>
+                       ))}
+                     </SelectContent>
+                   </Select>
+                 </div>
+                 <div className="flex items-center justify-end gap-1">
+                   <Button
+                     type="button"
+                     variant="outline"
+                     size="icon"
+                     className="h-8 w-8"
+                     onClick={() => setCurrentPage(1)}
+                     disabled={currentPage === 1}
+                     aria-label="Go to first page"
+                   >
+                     <ChevronsLeft className="h-4 w-4" />
+                   </Button>
+                   <Button
+                     type="button"
+                     variant="outline"
+                     size="sm"
+                     className="h-8"
+                     onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                     disabled={currentPage === 1}
+                   >
+                     Previous
+                   </Button>
+                   <span className="min-w-[92px] text-center text-xs text-muted-foreground" aria-live="polite">
+                     Page <span className="font-medium text-foreground">{currentPage}</span> of {totalPages}
+                   </span>
+                   <Button
+                     type="button"
+                     variant="outline"
+                     size="sm"
+                     className="h-8"
+                     onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                     disabled={currentPage === totalPages}
+                   >
+                     Next
+                   </Button>
+                   <Button
+                     type="button"
+                     variant="outline"
+                     size="icon"
+                     className="h-8 w-8"
+                     onClick={() => setCurrentPage(totalPages)}
+                     disabled={currentPage === totalPages}
+                     aria-label="Go to last page"
+                   >
+                     <ChevronsRight className="h-4 w-4" />
+                   </Button>
+                 </div>
+               </div>
+             </div>
+           )}
         </Card>
       </div>
 

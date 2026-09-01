@@ -173,6 +173,43 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/users/{userId}/companies:
+    patch:
+      operationId: updateUserCompanyAccess
+      tags: [admin]
+      summary: Update a user's company access
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserCompanyAccessInput"
+      responses:
+        "200":
+          description: Company access updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+        "400":
+          description: Invalid user or company access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /invoices:
     get:
       operationId: listInvoices
@@ -569,6 +606,17 @@ components:
           maxLength: 128
       required:
         - password
+
+    UpdateUserCompanyAccessInput:
+      type: object
+      properties:
+        companyKeys:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+      required:
+        - companyKeys
 
     AuthMessage:
       type: object

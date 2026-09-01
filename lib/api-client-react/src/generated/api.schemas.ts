@@ -108,6 +108,10 @@ export interface ChangePasswordInput {
   password: string;
 }
 
+export interface UpdateUserCompanyAccessInput {
+  companyKeys: string[];
+}
+
 export interface AuthMessage {
   message: string;
 }

@@ -5,10 +5,11 @@ import {
   useCreateUser,
   useListAdminUsers,
   useListCompanies,
+  useUpdateUserCompanyAccess,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { ArrowLeft, Check, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, Check, Eye, EyeOff, KeyRound, Loader2, Pencil, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { Layout } from '@/components/layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +37,7 @@ export default function AdminUsersPage() {
   });
   const createUser = useCreateUser();
   const changePassword = useChangeUserPassword();
+  const updateCompanyAccess = useUpdateUserCompanyAccess();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [username, setUsername] = useState('');
@@ -46,9 +48,18 @@ export default function AdminUsersPage() {
   const [replacementPassword, setReplacementPassword] = useState('');
   const [showReplacementPassword, setShowReplacementPassword] = useState(false);
   const passwordUser = users.find((platformUser) => platformUser.id === passwordUserId);
+  const [accessUserId, setAccessUserId] = useState<number | null>(null);
+  const [selectedAccessKeys, setSelectedAccessKeys] = useState<string[]>([]);
+  const accessUser = users.find((platformUser) => platformUser.id === accessUserId);
 
   function toggleCompany(key: string, checked: boolean) {
     setSelectedCompanyKeys((current) =>
+      checked ? [...current, key] : current.filter((item) => item !== key),
+    );
+  }
+
+  function toggleAccessCompany(key: string, checked: boolean) {
+    setSelectedAccessKeys((current) =>
       checked ? [...current, key] : current.filter((item) => item !== key),
     );
   }
@@ -97,6 +108,34 @@ export default function AdminUsersPage() {
       toast({
         title: 'Could not change password',
         description: error instanceof Error ? error.message : 'Please check the new password.',
+        variant: 'destructive',
+      });
+    }
+  }
+
+  function closeAccessDialog() {
+    setAccessUserId(null);
+    setSelectedAccessKeys([]);
+  }
+
+  async function handleSaveAccess(event: FormEvent) {
+    event.preventDefault();
+    if (!accessUser) return;
+    try {
+      await updateCompanyAccess.mutateAsync({
+        userId: accessUser.id,
+        data: { companyKeys: selectedAccessKeys },
+      });
+      await queryClient.invalidateQueries({ queryKey: getListAdminUsersQueryKey() });
+      closeAccessDialog();
+      toast({
+        title: 'Company access updated',
+        description: `${accessUser.username}'s company permissions have been saved.`,
+      });
+    } catch (error) {
+      toast({
+        title: 'Could not update company access',
+        description: error instanceof Error ? error.message : 'Please try again.',
         variant: 'destructive',
       });
     }
@@ -264,19 +303,35 @@ export default function AdminUsersPage() {
                         <Badge variant={platformUser.role === 'admin' ? 'default' : 'outline'}>
                           {platformUser.role === 'admin' ? 'Admin' : 'User'}
                         </Badge>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setPasswordUserId(platformUser.id);
-                            setReplacementPassword('');
-                            setShowReplacementPassword(false);
-                          }}
-                        >
-                          <KeyRound className="mr-2 h-3.5 w-3.5" />
-                          Change password
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          {platformUser.role !== 'admin' && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setAccessUserId(platformUser.id);
+                                setSelectedAccessKeys(platformUser.companyKeys);
+                              }}
+                            >
+                              <Pencil className="mr-2 h-3.5 w-3.5" />
+                              Edit access
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setPasswordUserId(platformUser.id);
+                              setReplacementPassword('');
+                              setShowReplacementPassword(false);
+                            }}
+                          >
+                            <KeyRound className="mr-2 h-3.5 w-3.5" />
+                            Change password
+                          </Button>
+                        </div>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {platformUser.role === 'admin' ? (
@@ -349,6 +404,59 @@ export default function AdminUsersPage() {
               <Button type="submit" disabled={changePassword.isPending}>
                 {changePassword.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Save new password
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={accessUser !== undefined}
+        onOpenChange={(open) => {
+          if (!open) closeAccessDialog();
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit company access</DialogTitle>
+            <DialogDescription>
+              Choose which issuing companies <strong>{accessUser?.username}</strong> can view and use.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveAccess} className="space-y-5">
+            {companies.length === 0 ? (
+              <Alert>
+                <AlertDescription>No companies are available yet.</AlertDescription>
+              </Alert>
+            ) : (
+              <div className="space-y-2 rounded-lg border p-3">
+                {companies.map((company) => (
+                  <label
+                    key={company.key}
+                    className="flex cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-muted/50"
+                  >
+                    <Checkbox
+                      checked={selectedAccessKeys.includes(company.key)}
+                      onCheckedChange={(checked) => toggleAccessCompany(company.key, checked === true)}
+                      aria-label={`Give ${accessUser?.username} access to ${company.name}`}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{company.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{company.invoicePrefix}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">
+              If all companies are unchecked, this user will not be able to create or view invoices.
+            </p>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={closeAccessDialog} disabled={updateCompanyAccess.isPending}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={updateCompanyAccess.isPending || !accessUser}>
+                {updateCompanyAccess.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save access
               </Button>
             </DialogFooter>
           </form>
