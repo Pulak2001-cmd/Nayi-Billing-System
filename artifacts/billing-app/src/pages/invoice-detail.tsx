@@ -136,7 +136,7 @@ export default function InvoiceDetail() {
   };
 
   const handlePrint = () => {
-    window.print();
+    handleDownloadPdf();
   };
 
   if (isLoading) {
@@ -238,8 +238,14 @@ export default function InvoiceDetail() {
           @page { size: A4 portrait; margin: 8mm; }
           html, body { height: auto !important; overflow: visible !important;
             print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-          body > * { display: none !important; }
-          #root > * { display: none !important; }
+          body > #root { display: block !important; }
+          #root > div { display: block !important; min-height: 0 !important; }
+          #root main {
+            display: block !important;
+            min-width: 0 !important;
+            overflow: visible !important;
+            padding-top: 0 !important;
+          }
           #invoice-content {
             display: block !important; position: fixed !important;
             top: 0 !important; left: 0 !important;

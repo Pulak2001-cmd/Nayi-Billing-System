@@ -21,7 +21,7 @@ export function Layout({ children }: LayoutProps) {
   return (
     <div className="flex min-h-[100dvh] bg-background">
       {/* ── DESKTOP SIDEBAR ── */}
-      <aside className="hidden md:flex w-64 bg-sidebar border-r border-sidebar-border flex-col flex-shrink-0">
+      <aside className="hidden md:flex w-64 bg-sidebar border-r border-sidebar-border flex-col flex-shrink-0 print:hidden">
         <div className="p-6 border-b border-sidebar-border">
           <Link href="/" className="flex items-center gap-3">
             <img src={logoImg} alt="Naye Haveli" className="h-10 w-auto object-contain" />
@@ -76,7 +76,7 @@ export function Layout({ children }: LayoutProps) {
       </aside>
 
       {/* ── MOBILE HEADER ── */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-50 bg-sidebar border-b border-sidebar-border flex items-center justify-between px-4 h-14 shadow-md">
+      <div className="md:hidden fixed top-0 left-0 right-0 z-50 bg-sidebar border-b border-sidebar-border flex items-center justify-between px-4 h-14 shadow-md print:hidden">
         <Link href="/" className="flex items-center gap-2" onClick={() => setMenuOpen(false)}>
           <img src={logoImg} alt="Naye Haveli" className="h-8 w-auto object-contain" />
           <span className="font-serif font-bold text-sidebar-foreground tracking-tight text-base">NAYE HAVELI</span>
@@ -100,7 +100,7 @@ export function Layout({ children }: LayoutProps) {
 
       {/* Mobile slide-down menu */}
       {menuOpen && (
-        <div className="md:hidden fixed top-14 left-0 right-0 z-40 bg-sidebar border-b border-sidebar-border shadow-lg">
+        <div className="md:hidden fixed top-14 left-0 right-0 z-40 bg-sidebar border-b border-sidebar-border shadow-lg print:hidden">
           <nav className="p-3 space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -128,7 +128,7 @@ export function Layout({ children }: LayoutProps) {
       {/* Backdrop for mobile menu */}
       {menuOpen && (
         <div
-          className="md:hidden fixed inset-0 z-30 bg-black/30"
+          className="md:hidden fixed inset-0 z-30 bg-black/30 print:hidden"
           onClick={() => setMenuOpen(false)}
         />
       )}
