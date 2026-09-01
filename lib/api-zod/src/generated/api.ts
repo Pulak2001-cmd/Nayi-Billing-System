@@ -140,6 +140,27 @@ export const CreateUserResponse = zod.object({
 
 
 /**
+ * @summary Change a user's password
+ */
+export const ChangeUserPasswordParams = zod.object({
+  "userId": zod.coerce.number()
+})
+
+export const changeUserPasswordBodyPasswordMin = 8;
+export const changeUserPasswordBodyPasswordMax = 128;
+
+
+
+export const ChangeUserPasswordBody = zod.object({
+  "password": zod.string().min(changeUserPasswordBodyPasswordMin).max(changeUserPasswordBodyPasswordMax)
+})
+
+export const ChangeUserPasswordResponse = zod.object({
+  "message": zod.string()
+})
+
+
+/**
  * @summary List all invoices
  */
 export const listInvoicesResponseOrganizationMax = 80;

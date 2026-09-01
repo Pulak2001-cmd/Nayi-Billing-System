@@ -1,19 +1,28 @@
 import { useState, type FormEvent } from 'react';
 import {
   getListAdminUsersQueryKey,
+  useChangeUserPassword,
   useCreateUser,
   useListAdminUsers,
   useListCompanies,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { ArrowLeft, Check, KeyRound, Loader2, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, Check, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { Layout } from '@/components/layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -26,11 +35,17 @@ export default function AdminUsersPage() {
     query: { queryKey: getListAdminUsersQueryKey(), enabled: user?.role === 'admin' },
   });
   const createUser = useCreateUser();
+  const changePassword = useChangeUserPassword();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
   const [selectedCompanyKeys, setSelectedCompanyKeys] = useState<string[]>([]);
+  const [passwordUserId, setPasswordUserId] = useState<number | null>(null);
+  const [replacementPassword, setReplacementPassword] = useState('');
+  const [showReplacementPassword, setShowReplacementPassword] = useState(false);
+  const passwordUser = users.find((platformUser) => platformUser.id === passwordUserId);
 
   function toggleCompany(key: string, checked: boolean) {
     setSelectedCompanyKeys((current) =>
@@ -47,12 +62,41 @@ export default function AdminUsersPage() {
       await queryClient.invalidateQueries({ queryKey: getListAdminUsersQueryKey() });
       setUsername('');
       setPassword('');
+      setShowCreatePassword(false);
       setSelectedCompanyKeys([]);
       toast({ title: 'User created', description: 'The new user can now sign in.' });
     } catch (error) {
       toast({
         title: 'Could not create user',
         description: error instanceof Error ? error.message : 'Please check the username and password.',
+        variant: 'destructive',
+      });
+    }
+  }
+
+  function closePasswordDialog() {
+    setPasswordUserId(null);
+    setReplacementPassword('');
+    setShowReplacementPassword(false);
+  }
+
+  async function handleChangePassword(event: FormEvent) {
+    event.preventDefault();
+    if (!passwordUser) return;
+    try {
+      await changePassword.mutateAsync({
+        userId: passwordUser.id,
+        data: { password: replacementPassword },
+      });
+      closePasswordDialog();
+      toast({
+        title: 'Password changed',
+        description: `${passwordUser.username} can now sign in with the new password.`,
+      });
+    } catch (error) {
+      toast({
+        title: 'Could not change password',
+        description: error instanceof Error ? error.message : 'Please check the new password.',
         variant: 'destructive',
       });
     }
@@ -125,8 +169,8 @@ export default function AdminUsersPage() {
                     <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="new-password"
-                      type="password"
-                      className="pl-9"
+                      type={showCreatePassword ? 'text' : 'password'}
+                      className="pl-9 pr-10"
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       minLength={8}
@@ -134,8 +178,20 @@ export default function AdminUsersPage() {
                       autoComplete="new-password"
                       required
                     />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2"
+                      onClick={() => setShowCreatePassword((visible) => !visible)}
+                      aria-label={showCreatePassword ? 'Hide new password' : 'Show new password'}
+                    >
+                      {showCreatePassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">At least 8 characters.</p>
+                  <p className="text-xs text-muted-foreground">
+                    At least 8 characters. Use the eye icon to show it while you are entering it.
+                  </p>
                 </div>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -208,6 +264,19 @@ export default function AdminUsersPage() {
                         <Badge variant={platformUser.role === 'admin' ? 'default' : 'outline'}>
                           {platformUser.role === 'admin' ? 'Admin' : 'User'}
                         </Badge>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setPasswordUserId(platformUser.id);
+                            setReplacementPassword('');
+                            setShowReplacementPassword(false);
+                          }}
+                        >
+                          <KeyRound className="mr-2 h-3.5 w-3.5" />
+                          Change password
+                        </Button>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {platformUser.role === 'admin' ? (
@@ -230,6 +299,61 @@ export default function AdminUsersPage() {
           </Card>
         </div>
       </div>
+      <Dialog
+        open={passwordUser !== undefined}
+        onOpenChange={(open) => {
+          if (!open) closePasswordDialog();
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change password</DialogTitle>
+            <DialogDescription>
+              Set a new password for <strong>{passwordUser?.username}</strong>. The existing password cannot be revealed because it is stored securely as a one-way hash.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleChangePassword} className="space-y-5">
+            <div className="space-y-2">
+              <Label htmlFor="replacement-password">New password</Label>
+              <div className="relative">
+                <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="replacement-password"
+                  type={showReplacementPassword ? 'text' : 'password'}
+                  className="pl-9 pr-10"
+                  value={replacementPassword}
+                  onChange={(event) => setReplacementPassword(event.target.value)}
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  required
+                  autoFocus
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2"
+                  onClick={() => setShowReplacementPassword((visible) => !visible)}
+                  aria-label={showReplacementPassword ? 'Hide new password' : 'Show new password'}
+                >
+                  {showReplacementPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">At least 8 characters.</p>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={closePasswordDialog} disabled={changePassword.isPending}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={changePassword.isPending}>
+                {changePassword.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save new password
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }

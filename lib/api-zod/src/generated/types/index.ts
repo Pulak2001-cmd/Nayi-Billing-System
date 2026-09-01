@@ -11,6 +11,7 @@ export * from './adminUserRole';
 export * from './authMessage';
 export * from './authUser';
 export * from './authUserRole';
+export * from './changePasswordInput';
 export * from './company';
 export * from './companyInput';
 export * from './createUserInput';

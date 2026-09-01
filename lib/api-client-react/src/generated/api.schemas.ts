@@ -100,6 +100,14 @@ export interface CreateUserInput {
   companyKeys: string[];
 }
 
+export interface ChangePasswordInput {
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  password: string;
+}
+
 export interface AuthMessage {
   message: string;
 }

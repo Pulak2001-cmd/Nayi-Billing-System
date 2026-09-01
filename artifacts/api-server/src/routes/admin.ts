@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { asc, inArray } from "drizzle-orm";
-import { CreateUserBody } from "@workspace/api-zod";
+import { asc, eq, inArray } from "drizzle-orm";
+import { ChangeUserPasswordBody, CreateUserBody } from "@workspace/api-zod";
 import {
   companiesTable,
   db,
@@ -151,6 +151,29 @@ router.post("/admin/users", async (req, res): Promise<void> => {
     }
     throw error;
   }
+});
+
+router.patch("/admin/users/:userId/password", async (req, res): Promise<void> => {
+  const userId = Number(req.params.userId);
+  const parsed = ChangeUserPasswordBody.safeParse(req.body);
+  if (!Number.isInteger(userId) || userId <= 0 || !parsed.success) {
+    res.status(400).json({
+      error: "Enter a valid user ID and a password of at least 8 characters.",
+    });
+    return;
+  }
+
+  const [updatedUser] = await db
+    .update(usersTable)
+    .set({ passwordHash: hashPassword(parsed.data.password) })
+    .where(eq(usersTable.id, userId))
+    .returning({ id: usersTable.id });
+  if (!updatedUser) {
+    res.status(404).json({ error: "That user could not be found." });
+    return;
+  }
+
+  res.json({ message: "Password changed successfully." });
 });
 
 export default router;
