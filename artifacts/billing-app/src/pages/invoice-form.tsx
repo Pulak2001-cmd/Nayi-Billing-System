@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -13,6 +13,7 @@ import {
 } from '@workspace/api-client-react';
 import type {
   InvoiceGstOption,
+  Invoice,
   InvoiceOrganization,
   InvoiceItemInput,
   OrderPdfImportResponse,
@@ -48,6 +49,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { LiveInvoicePreview } from '@/components/live-invoice-preview';
 
 const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
 const MAX_BATCH_ORDER_PDFS = 50;
@@ -418,6 +420,50 @@ export default function InvoiceForm() {
   );
   const gstBreakdown = getGstBreakdown(subtotal, gstOption);
   const totalAmount = gstBreakdown.total;
+  const selectedCompany = companies.find((company) => company.key === organization);
+  const previewInvoice = useMemo<Invoice | null>(() => {
+    if (!selectedCompany) return null;
+    return {
+      id: 0,
+      organization,
+      company: selectedCompany,
+      invoiceNumber: invoiceNumber || 'Draft',
+      dated: formatDateToText(datedISO) || '—',
+      consigneeName: consigneeName || null,
+      consigneeAddress: consigneeAddress || null,
+      consigneeState: consigneeState || null,
+      consigneePin: consigneePin || null,
+      buyerName: buyerName || null,
+      buyerAddress: buyerAddress || null,
+      buyerState: buyerState || null,
+      buyerPin: buyerPin || null,
+      buyerOrderNo: buyerOrderNo || null,
+      buyerOrderDate: buyerOrderDate || null,
+      purpose: purpose || null,
+      termsOfDelivery: termsOfDelivery || null,
+      modeOfPayment: modeOfPayment || null,
+      gstOption,
+      totalAmount,
+      amountInWords: '',
+      createdAt: '',
+      items: items.map((item, index) => ({
+        id: index + 1,
+        invoiceId: 0,
+        description: item.description || '—',
+        hsnSac: item.hsnSac || null,
+        quantity: Number(item.quantity) || 0,
+        unit: item.unit || '—',
+        rate: Number(item.rate) || 0,
+        amount:
+          Math.round(Number(item.quantity) * Number(item.rate) * 100) / 100,
+      })),
+    };
+  }, [
+    buyerAddress, buyerName, buyerOrderDate, buyerOrderNo, buyerPin, buyerState,
+    consigneeAddress, consigneeName, consigneePin, consigneeState, datedISO,
+    gstOption, invoiceNumber, items, modeOfPayment, organization, purpose,
+    selectedCompany, termsOfDelivery, totalAmount,
+  ]);
 
   const isReviewMode = orderPdfs.length > 0;
 
@@ -600,12 +646,12 @@ export default function InvoiceForm() {
           <div
             className={
               isReviewMode
-                ? 'grid items-start gap-4 lg:gap-6 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] xl:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]'
-                : 'space-y-6'
+                ? 'grid items-start gap-4 lg:gap-6 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] xl:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(300px,360px)_minmax(520px,1fr)_minmax(420px,0.85fr)]'
+                : 'grid items-start gap-6 xl:grid-cols-[minmax(520px,1fr)_minmax(420px,0.85fr)]'
             }
           >
             {/* LEFT COLUMN / TOP BANNER */}
-            <div className={isReviewMode ? "flex flex-col gap-4 lg:sticky lg:top-6 lg:h-[calc(100dvh-3rem)] max-h-[1200px]" : "w-full"}>
+            <div className={isReviewMode ? "flex flex-col gap-4 lg:sticky lg:top-6 lg:h-[calc(100dvh-3rem)] max-h-[1200px]" : "w-full xl:col-span-2"}>
 
               <Card className={`border-primary/30 bg-primary/5 flex flex-col ${isReviewMode ? 'shrink-0 max-h-[45vh] lg:max-h-[40vh]' : ''}`}>
                 <CardHeader className={isReviewMode ? "p-3 pb-1" : "pb-4"}>
@@ -1257,6 +1303,11 @@ export default function InvoiceForm() {
                 </Button>
               </div>
             </div>
+            {previewInvoice && (
+              <div className={isReviewMode ? 'lg:col-start-2 2xl:col-start-auto 2xl:row-start-1' : ''}>
+                <LiveInvoicePreview invoice={previewInvoice} />
+              </div>
+            )}
           </div>
         </form>
       </div>
