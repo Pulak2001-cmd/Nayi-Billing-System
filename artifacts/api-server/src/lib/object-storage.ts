@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { Readable } from "node:stream";
 import { Storage, type File } from "@google-cloud/storage";
 
 const SIDECAR = "http://127.0.0.1:1106";
@@ -64,11 +63,12 @@ export async function getCompanyAsset(path: string): Promise<File> {
 }
 
 export async function pipeCompanyAsset(file: File, res: import("express").Response) {
-  const [metadata] = await file.getMetadata();
+  const [[metadata], [contents]] = await Promise.all([
+    file.getMetadata(),
+    file.download(),
+  ]);
   res.setHeader("Content-Type", metadata.contentType || "application/octet-stream");
   res.setHeader("Cache-Control", "public, max-age=3600");
-  if (metadata.size) res.setHeader("Content-Length", String(metadata.size));
-  const stream = file.createReadStream();
-  Readable.toWeb(stream);
-  stream.pipe(res);
+  res.setHeader("Content-Length", String(contents.byteLength));
+  res.end(contents);
 }
