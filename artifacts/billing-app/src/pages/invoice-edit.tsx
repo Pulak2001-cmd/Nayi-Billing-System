@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -8,7 +8,7 @@ import {
   getGetInvoiceStatsQueryKey,
   getGetInvoiceQueryKey,
 } from '@workspace/api-client-react';
-import type { Invoice, InvoiceGstOption, InvoiceItemInput } from '@workspace/api-client-react';
+import type { InvoiceGstOption, InvoiceItemInput } from '@workspace/api-client-react';
 import { getInvoiceOrganization } from '@/lib/invoice-organizations';
 import { Layout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
@@ -27,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { LiveInvoicePreview } from '@/components/live-invoice-preview';
 
 interface InvoiceFormItem {
   id: string;
@@ -123,44 +122,6 @@ export default function InvoiceEdit() {
   );
   const gstBreakdown = getGstBreakdown(subtotal, gstOption);
   const totalAmount = gstBreakdown.total;
-  const previewInvoice = useMemo<Invoice | null>(() => {
-    if (!invoice) return null;
-    return {
-      ...invoice,
-      invoiceNumber: invoiceNumber || 'Draft',
-      dated: dated || '—',
-      consigneeName: consigneeName || null,
-      consigneeAddress: consigneeAddress || null,
-      consigneeState: consigneeState || null,
-      consigneePin: consigneePin || null,
-      buyerName: buyerName || null,
-      buyerAddress: buyerAddress || null,
-      buyerState: buyerState || null,
-      buyerPin: buyerPin || null,
-      buyerOrderNo: buyerOrderNo || null,
-      buyerOrderDate: buyerOrderDate || null,
-      purpose: purpose || null,
-      termsOfDelivery: termsOfDelivery || null,
-      modeOfPayment: modeOfPayment || null,
-      gstOption,
-      totalAmount,
-      items: items.map((item, index) => ({
-        id: Number(item.id) || index + 1,
-        invoiceId,
-        description: item.description || '—',
-        hsnSac: item.hsnSac || null,
-        quantity: Number(item.quantity) || 0,
-        unit: item.unit || '—',
-        rate: item.rate || 0,
-        amount: Math.round(Number(item.quantity) * item.rate * 100) / 100,
-      })),
-    };
-  }, [
-    buyerAddress, buyerName, buyerOrderDate, buyerOrderNo, buyerPin, buyerState,
-    consigneeAddress, consigneeName, consigneePin, consigneeState, dated,
-    gstOption, invoice, invoiceId, invoiceNumber, items, modeOfPayment, purpose,
-    termsOfDelivery, totalAmount,
-  ]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -288,11 +249,7 @@ export default function InvoiceEdit() {
           </div>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="grid items-start gap-6 xl:grid-cols-[minmax(520px,1fr)_minmax(420px,0.85fr)]"
-        >
-          <div className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-6">
           {/* Invoice Details */}
           <Card className="border-card-border bg-card">
             <CardHeader>
@@ -660,8 +617,6 @@ export default function InvoiceEdit() {
               {updateInvoice.isPending ? 'Saving…' : 'Save Changes'}
             </Button>
           </div>
-          </div>
-          {previewInvoice && <LiveInvoicePreview invoice={previewInvoice} />}
         </form>
       </div>
     </Layout>
