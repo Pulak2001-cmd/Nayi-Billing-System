@@ -504,6 +504,13 @@ components:
       minLength: 1
       maxLength: 80
 
+    InvoiceGstOption:
+      type: string
+      enum:
+        - none
+        - split_18
+        - flat_18
+
     HealthStatus:
       type: object
       properties:
@@ -978,6 +985,8 @@ components:
           type: ["string", "null"]
         modeOfPayment:
           type: ["string", "null"]
+        gstOption:
+          $ref: "#/components/schemas/InvoiceGstOption"
         totalAmount:
           type: number
         amountInWords:
@@ -1007,6 +1016,7 @@ components:
         - purpose
         - termsOfDelivery
         - modeOfPayment
+        - gstOption
         - totalAmount
         - amountInWords
         - createdAt
@@ -1047,6 +1057,8 @@ components:
           type: ["string", "null"]
         modeOfPayment:
           type: ["string", "null"]
+        gstOption:
+          $ref: "#/components/schemas/InvoiceGstOption"
         items:
           type: array
           items:
@@ -1055,6 +1067,7 @@ components:
         - organization
         - invoiceNumber
         - dated
+        - gstOption
         - items
 
     InvoiceUpdate:
@@ -1092,6 +1105,8 @@ components:
           type: ["string", "null"]
         modeOfPayment:
           type: ["string", "null"]
+        gstOption:
+          $ref: "#/components/schemas/InvoiceGstOption"
         items:
           type: array
           items:

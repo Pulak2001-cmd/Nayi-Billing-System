@@ -19,6 +19,7 @@ export * from './errorResponse';
 export * from './getNextInvoiceNumberParams';
 export * from './healthStatus';
 export * from './invoice';
+export * from './invoiceGstOption';
 export * from './invoiceInput';
 export * from './invoiceItem';
 export * from './invoiceItemInput';

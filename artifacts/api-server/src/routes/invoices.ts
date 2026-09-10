@@ -433,6 +433,25 @@ function canonicalizeInvoiceItems(
   }));
 }
 
+type GstOption = "none" | "split_18" | "flat_18";
+
+function calculateInvoiceTotal(
+  items: Array<{ quantity: number; rate: number }>,
+  gstOption: GstOption,
+): number {
+  const subtotal = roundDecimal(
+    items.reduce((sum, item) => sum + item.quantity * item.rate, 0),
+    2,
+  );
+  const tax =
+    gstOption === "none"
+      ? 0
+      : gstOption === "split_18"
+        ? roundDecimal(subtotal * 0.09, 2) * 2
+        : roundDecimal(subtotal * 0.18, 2);
+  return roundDecimal(subtotal + tax, 2);
+}
+
 function isUniqueViolation(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 5; depth += 1) {
@@ -452,6 +471,7 @@ function normalizeInvoice(inv: any): any {
   return {
     ...inv,
     organization: inv.organization ?? "naye_haveli",
+    gstOption: inv.gstOption ?? "none",
     company: inv.company ? normalizeCompany(inv.company) : null,
     totalAmount: parseFloat(inv.totalAmount ?? "0"),
     createdAt: inv.createdAt instanceof Date ? inv.createdAt.toISOString() : inv.createdAt,
@@ -810,12 +830,9 @@ router.post("/invoices", async (req, res): Promise<void> => {
     return;
   }
   const canonicalItems = canonicalizeInvoiceItems(items);
-  const total = roundDecimal(
-    canonicalItems.reduce(
-      (sum, item) => sum + item.quantity * item.rate,
-      0,
-    ),
-    2,
+  const total = calculateInvoiceTotal(
+    canonicalItems,
+    invoiceData.gstOption as GstOption,
   );
   const amountInWords = numberToWords(total);
 
@@ -857,7 +874,8 @@ router.post("/invoices", async (req, res): Promise<void> => {
           (duplicate.termsOfDelivery ?? null) ===
             (invoiceData.termsOfDelivery ?? null) &&
           (duplicate.modeOfPayment ?? null) ===
-            (invoiceData.modeOfPayment ?? null);
+            (invoiceData.modeOfPayment ?? null) &&
+          (duplicate.gstOption ?? "none") === invoiceData.gstOption;
         const itemsMatch =
           duplicateItems.length === canonicalItems.length &&
           duplicateItems.every((existingItem, index) => {
@@ -957,14 +975,24 @@ router.patch("/invoices/:id", async (req, res): Promise<void> => {
   const canonicalItems =
     items === undefined ? undefined : canonicalizeInvoiceItems(items);
 
-  if (canonicalItems !== undefined) {
-    const total = roundDecimal(
-      canonicalItems.reduce(
-        (sum, item) => sum + item.quantity * item.rate,
-        0,
-      ),
-      2,
-    );
+  if (canonicalItems !== undefined || invoiceData.gstOption !== undefined) {
+    const totalItems =
+      canonicalItems ??
+      (await db
+        .select({
+          quantity: invoiceItemsTable.quantity,
+          rate: invoiceItemsTable.rate,
+        })
+        .from(invoiceItemsTable)
+        .where(eq(invoiceItemsTable.invoiceId, id)))
+        .map((item) => ({
+          quantity: Number(item.quantity),
+          rate: Number(item.rate),
+        }));
+    const gstOption = (invoiceData.gstOption ??
+      existing.gstOption ??
+      "none") as GstOption;
+    const total = calculateInvoiceTotal(totalItems, gstOption);
     updatePayload.totalAmount = String(total);
     updatePayload.amountInWords = numberToWords(total);
   }

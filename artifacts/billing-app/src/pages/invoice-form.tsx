@@ -12,6 +12,7 @@ import {
   useListCompanies,
 } from '@workspace/api-client-react';
 import type {
+  InvoiceGstOption,
   InvoiceOrganization,
   InvoiceItemInput,
   OrderPdfImportResponse,
@@ -39,6 +40,14 @@ import {
 } from 'lucide-react';
 import { Link } from 'wouter';
 import { getInvoiceOrganization } from '@/lib/invoice-organizations';
+import { GST_OPTIONS, getGstBreakdown } from '@/lib/gst';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 const MAX_ORDER_PDF_SIZE = 10 * 1024 * 1024;
 const MAX_BATCH_ORDER_PDFS = 50;
@@ -121,6 +130,7 @@ export default function InvoiceForm() {
   const [purpose, setPurpose] = useState('');
   const [termsOfDelivery, setTermsOfDelivery] = useState('Service + Packet Delivery');
   const [modeOfPayment, setModeOfPayment] = useState('A/C Payee');
+  const [gstOption, setGstOption] = useState<InvoiceGstOption>('none');
 
   const [items, setItems] = useState<InvoiceFormItem[]>([
     { id: '1', description: '', hsnSac: '', quantity: 1, unit: 'NOS.', rate: 0 },
@@ -151,6 +161,7 @@ export default function InvoiceForm() {
     setPurpose(data.purpose ?? '');
     setTermsOfDelivery('Service + Packet Delivery');
     setModeOfPayment('A/C Payee');
+    setGstOption('none');
 
     setItems(
       data.items.map((item, index) => ({
@@ -401,10 +412,12 @@ export default function InvoiceForm() {
     return () => URL.revokeObjectURL(objectUrl);
   }, [activeDraft?.id, activeDraft?.file]);
 
-  const totalAmount = items.reduce(
+  const subtotal = items.reduce(
     (sum, item) => sum + Number(item.quantity) * Number(item.rate),
     0,
   );
+  const gstBreakdown = getGstBreakdown(subtotal, gstOption);
+  const totalAmount = gstBreakdown.total;
 
   const isReviewMode = orderPdfs.length > 0;
 
@@ -468,6 +481,7 @@ export default function InvoiceForm() {
           purpose: purpose || null,
           termsOfDelivery: termsOfDelivery || null,
           modeOfPayment: modeOfPayment || null,
+          gstOption,
           items: invoiceItems,
         },
       },
@@ -946,7 +960,7 @@ export default function InvoiceForm() {
                   <CardTitle className="text-xl font-serif">Invoice Details</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                       <Label htmlFor="invoiceNumber">Invoice Number *</Label>
                       <Input
@@ -1087,6 +1101,19 @@ export default function InvoiceForm() {
                       <Label htmlFor="modeOfPayment">Mode of Payment</Label>
                       <Input id="modeOfPayment" value={modeOfPayment} onChange={(e) => setModeOfPayment(e.target.value)} data-testid="input-mode-payment" />
                     </div>
+                    <div>
+                      <Label htmlFor="gstOption">GST</Label>
+                      <Select value={gstOption} onValueChange={(value) => setGstOption(value as InvoiceGstOption)}>
+                        <SelectTrigger id="gstOption" data-testid="select-gst-option">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {GST_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -1126,8 +1153,8 @@ export default function InvoiceForm() {
                             <Input
                               id={`qty-${item.id}`}
                               type="number"
-                              min="0"
-                              step="0.01"
+                              min="0.001"
+                              step="0.001"
                               value={item.quantity}
                               onChange={(e) =>
                                 updateItem(
@@ -1172,11 +1199,38 @@ export default function InvoiceForm() {
                     ))}
                   </div>
 
-                  <div className="mt-6 pt-6 border-t border-border flex justify-between items-center">
-                    <span className="text-lg font-serif font-semibold">Total Amount:</span>
-                    <span className="text-3xl font-serif font-bold text-primary" data-testid="text-total-amount">
-                      ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
+                  <div className="mt-6 space-y-2 border-t border-border pt-6">
+                    {gstOption !== 'none' && (
+                      <>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">Subtotal</span>
+                          <span>₹{gstBreakdown.subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+                        {gstOption === 'split_18' ? (
+                          <>
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-muted-foreground">CGST (9%)</span>
+                              <span>₹{gstBreakdown.cgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            </div>
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-muted-foreground">SGST (9%)</span>
+                              <span>₹{gstBreakdown.sgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">GST (18%)</span>
+                            <span>₹{gstBreakdown.flatGst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                          </div>
+                        )}
+                      </>
+                    )}
+                    <div className="flex items-center justify-between border-t border-border pt-3">
+                      <span className="text-lg font-serif font-semibold">Total Amount:</span>
+                      <span className="text-3xl font-serif font-bold text-primary" data-testid="text-total-amount">
+                        ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
                   </div>
                 </CardContent>
               </Card>

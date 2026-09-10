@@ -3,6 +3,7 @@ import type { Invoice } from '@workspace/api-client-react';
 import { numberToIndianWords } from '@/lib/number-to-words';
 import signatureImg from '@/assets/signature.png';
 import { getInvoiceOrganization } from '@/lib/invoice-organizations';
+import { formatQuantity, getGstBreakdown } from '@/lib/gst';
 
 interface InvoiceDocumentProps {
   invoice: Invoice;
@@ -22,6 +23,8 @@ export function InvoiceDocument({
   const labelC = issuer.label;
   const stripe = issuer.stripe;
   const isArindamMondal = invoice.organization === 'arindam_mondal';
+  const subtotal = invoice.items.reduce((sum, item) => sum + item.amount, 0);
+  const gstBreakdown = getGstBreakdown(subtotal, invoice.gstOption);
 
   return (
     <div
@@ -145,12 +148,44 @@ export function InvoiceDocument({
               <Td align="center" style={{ color: gold, fontWeight: 800 }}>{idx + 1}</Td>
               <Td align="left" style={{ fontWeight: 600 }}>{item.description}</Td>
               <Td align="center" style={{ fontFamily: 'monospace', fontSize: 11 }}>{item.hsnSac || ''}</Td>
-              <Td align="right">{item.quantity} NOS.</Td>
+              <Td align="right">{formatQuantity(item.quantity)}</Td>
               <Td align="right">{item.rate.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</Td>
               <Td align="center">{item.unit}</Td>
               <Td align="right" style={{ fontWeight: 700 }}>{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</Td>
             </tr>
           ))}
+          {invoice.gstOption !== 'none' && (
+            <tr style={{ borderBottom: `1px solid ${border}` }}>
+              <td colSpan={6} style={{ padding: '6px 14px', textAlign: 'right', fontWeight: 700 }}>SUBTOTAL</td>
+              <td style={{ padding: '6px 14px', textAlign: 'right', fontWeight: 700 }}>
+                ₹{gstBreakdown.subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </td>
+            </tr>
+          )}
+          {invoice.gstOption === 'split_18' && (
+            <>
+              <tr style={{ borderBottom: `1px solid ${border}`, background: stripe }}>
+                <td colSpan={6} style={{ padding: '6px 14px', textAlign: 'right', fontWeight: 700 }}>CGST @ 9%</td>
+                <td style={{ padding: '6px 14px', textAlign: 'right', fontWeight: 700 }}>
+                  ₹{gstBreakdown.cgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </td>
+              </tr>
+              <tr style={{ borderBottom: `1px solid ${border}` }}>
+                <td colSpan={6} style={{ padding: '6px 14px', textAlign: 'right', fontWeight: 700 }}>SGST @ 9%</td>
+                <td style={{ padding: '6px 14px', textAlign: 'right', fontWeight: 700 }}>
+                  ₹{gstBreakdown.sgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </td>
+              </tr>
+            </>
+          )}
+          {invoice.gstOption === 'flat_18' && (
+            <tr style={{ borderBottom: `1px solid ${border}`, background: stripe }}>
+              <td colSpan={6} style={{ padding: '6px 14px', textAlign: 'right', fontWeight: 700 }}>GST @ 18%</td>
+              <td style={{ padding: '6px 14px', textAlign: 'right', fontWeight: 700 }}>
+                ₹{gstBreakdown.flatGst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </td>
+            </tr>
+          )}
           <tr style={{ background: green, color: '#fff' }}>
             <td colSpan={6} style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, fontSize: 12, letterSpacing: 1 }}>TOTAL</td>
             <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 900, fontSize: 15, color: '#ffd700', letterSpacing: 0.5 }}>
@@ -170,7 +205,9 @@ export function InvoiceDocument({
 
       <div style={{ padding: '6px 22px', borderBottom: `1.5px solid ${border}`, fontSize: 11, background: '#fff' }}>
         <span style={{ fontWeight: 700, color: labelC }}>Tax Amount (in words): </span>
-        <span style={{ color: '#555' }}>NIL</span>
+        <span style={{ color: '#555' }}>
+          {gstBreakdown.tax === 0 ? 'NIL' : numberToIndianWords(gstBreakdown.tax)}
+        </span>
       </div>
 
       <div style={{ borderBottom: `1.5px solid ${border}`, background: issuer.bankBackground }}>

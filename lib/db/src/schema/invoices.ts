@@ -49,6 +49,7 @@ export const invoicesTable = pgTable(
     purpose: text("purpose"),
     termsOfDelivery: text("terms_of_delivery"),
     modeOfPayment: text("mode_of_payment"),
+    gstOption: text("gst_option").notNull().default("none"),
     totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull().default("0"),
     amountInWords: text("amount_in_words").notNull().default(""),
     createdAt: timestamp("created_at").defaultNow().notNull(),

@@ -11,6 +11,15 @@
  */
 export type InvoiceOrganization = string;
 
+export type InvoiceGstOption = typeof InvoiceGstOption[keyof typeof InvoiceGstOption];
+
+
+export const InvoiceGstOption = {
+  none: 'none',
+  split_18: 'split_18',
+  flat_18: 'flat_18',
+} as const;
+
 export interface HealthStatus {
   status: string;
 }
@@ -305,6 +314,7 @@ export interface Invoice {
   termsOfDelivery: string | null;
   /** @nullable */
   modeOfPayment: string | null;
+  gstOption: InvoiceGstOption;
   totalAmount: number;
   amountInWords: string;
   createdAt: string;
@@ -341,6 +351,7 @@ export interface InvoiceInput {
   termsOfDelivery?: string | null;
   /** @nullable */
   modeOfPayment?: string | null;
+  gstOption: InvoiceGstOption;
   items: InvoiceItemInput[];
 }
 
@@ -374,6 +385,7 @@ export interface InvoiceUpdate {
   termsOfDelivery?: string | null;
   /** @nullable */
   modeOfPayment?: string | null;
+  gstOption?: InvoiceGstOption;
   items?: InvoiceItemInput[];
 }
 
