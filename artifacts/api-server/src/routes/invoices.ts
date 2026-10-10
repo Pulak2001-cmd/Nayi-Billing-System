@@ -443,12 +443,7 @@ function calculateInvoiceTotal(
     items.reduce((sum, item) => sum + item.quantity * item.rate, 0),
     2,
   );
-  const tax =
-    gstOption === "none"
-      ? 0
-      : gstOption === "split_18"
-        ? roundDecimal(subtotal * 0.09, 2) * 2
-        : roundDecimal(subtotal * 0.18, 2);
+  const tax = gstOption === "none" ? 0 : roundDecimal(subtotal * 0.18, 2);
   return roundDecimal(subtotal + tax, 2);
 }
 
