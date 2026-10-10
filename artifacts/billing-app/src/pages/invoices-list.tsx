@@ -104,6 +104,17 @@ function formatCurrency(amount: number): string {
   })}`;
 }
 
+function formatCreationTime(createdAt: string): string {
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return 'Time unavailable';
+  return `${date.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  })} IST`;
+}
+
 export default function InvoicesList() {
   const { data: invoices, isLoading } = useListInvoices();
   const { toast } = useToast();
@@ -767,7 +778,7 @@ export default function InvoicesList() {
                              <p className="text-xs font-medium text-foreground truncate">
                                {getInvoiceOrganization(invoice.organization, invoice.company).name}
                              </p>
-                            <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated} · Created {formatCreationTime(invoice.createdAt)}</p>
                             <div className="flex gap-2 mt-0.5">
                               {invoice.buyerName && (
                                 <p className="text-xs text-foreground truncate">{invoice.buyerName}</p>
@@ -791,7 +802,7 @@ export default function InvoicesList() {
                            <p className="text-xs font-medium text-foreground truncate">
                              {getInvoiceOrganization(invoice.organization, invoice.company).name}
                            </p>
-                          <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated} · Created {formatCreationTime(invoice.createdAt)}</p>
                           <div className="flex gap-2 mt-0.5">
                             {invoice.buyerName && (
                               <p className="text-xs text-foreground truncate">{invoice.buyerName}</p>
@@ -903,7 +914,12 @@ export default function InvoicesList() {
                               {getInvoiceOrganization(invoice.organization, invoice.company).name}
                             </td>
                           )}
-                          {columnVisibility.date && <td className="py-3 px-4 text-sm text-foreground">{invoice.dated}</td>}
+                          {columnVisibility.date && (
+                            <td className="py-3 px-4 text-sm text-foreground">
+                              <p>{invoice.dated}</p>
+                              <p className="mt-0.5 text-xs text-muted-foreground">Created {formatCreationTime(invoice.createdAt)}</p>
+                            </td>
+                          )}
                           {columnVisibility.buyer && <td className="py-3 px-4 text-sm text-foreground">{invoice.buyerName || '—'}</td>}
                           {columnVisibility.consignee && <td className="py-3 px-4 text-sm text-foreground">{invoice.consigneeName || '—'}</td>}
                           {columnVisibility.amount && (
