@@ -443,6 +443,11 @@ export default function InvoicesList() {
           const heightScale = page.clientHeight / documentElement.scrollHeight;
           const scale = Math.min(1, widthScale, heightScale);
           documentElement.style.setProperty('--print-scale', String(scale));
+          const offset = Math.max(
+            0,
+            (page.clientWidth - documentElement.scrollWidth * scale) / 2,
+          );
+          documentElement.style.setProperty('--print-offset', `${offset}px`);
         });
 
         window.requestAnimationFrame(() => {
@@ -1061,7 +1066,7 @@ export default function InvoicesList() {
           width: 100% !important;
           max-width: none !important;
           min-width: 0 !important;
-          transform: scale(var(--print-scale, 1));
+          transform: translateX(var(--print-offset, 0px)) scale(var(--print-scale, 1));
           transform-origin: top left;
         }
 
@@ -1118,7 +1123,7 @@ export default function InvoicesList() {
             margin: 0 !important;
             box-shadow: none !important;
             border: none !important;
-            transform: scale(var(--print-scale, 1)) !important;
+            transform: translateX(var(--print-offset, 0px)) scale(var(--print-scale, 1)) !important;
             transform-origin: top left !important;
           }
 

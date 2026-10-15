@@ -88,7 +88,7 @@ export default function InvoiceDetail() {
       margin: 0 !important;
       box-shadow: none !important;
       border: none !important;
-      transform: scale(var(--print-scale, 1));
+      transform: translateX(var(--print-offset, 0px)) scale(var(--print-scale, 1));
       transform-origin: top left;
     }
     table { border-collapse: collapse; width: 100%; }
@@ -121,6 +121,8 @@ export default function InvoiceDetail() {
           var heightScale = page.clientHeight / invoice.scrollHeight;
           var scale = Math.min(1, widthScale, heightScale);
           invoice.style.setProperty('--print-scale', String(scale));
+          var offset = Math.max(0, (page.clientWidth - invoice.scrollWidth * scale) / 2);
+          invoice.style.setProperty('--print-offset', offset + 'px');
         }
         requestAnimationFrame(function () {
           window.print();
