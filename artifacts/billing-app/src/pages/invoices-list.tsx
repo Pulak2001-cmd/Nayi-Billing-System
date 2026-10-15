@@ -21,6 +21,8 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { InvoiceDocument } from '@/components/invoice-document';
 import { getInvoiceOrganization } from '@/lib/invoice-organizations';
+import { useAuth } from '@/lib/auth';
+import { readInvoiceListView, saveInvoiceListView } from '@/lib/invoice-list-view';
 import type { InvoiceOrganization } from '@workspace/api-client-react';
 import {
   ArrowDownUp,
@@ -118,23 +120,25 @@ function formatCreationTime(createdAt: string): string {
 export default function InvoicesList() {
   const { data: invoices, isLoading } = useListInvoices();
   const { toast } = useToast();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const { user } = useAuth();
+  const [savedView] = useState(() => readInvoiceListView(user?.id));
+  const [searchQuery, setSearchQuery] = useState(savedView?.searchQuery ?? '');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(savedView?.showAdvancedFilters ?? false);
   const [organizationFilter, setOrganizationFilter] =
-    useState<OrganizationFilter>('all');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [amountMin, setAmountMin] = useState('');
-  const [amountMax, setAmountMax] = useState('');
+    useState<OrganizationFilter>(savedView?.organizationFilter ?? 'all');
+  const [dateFrom, setDateFrom] = useState(savedView?.dateFrom ?? '');
+  const [dateTo, setDateTo] = useState(savedView?.dateTo ?? '');
+  const [amountMin, setAmountMin] = useState(savedView?.amountMin ?? '');
+  const [amountMax, setAmountMax] = useState(savedView?.amountMax ?? '');
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [isPreparingPrint, setIsPreparingPrint] = useState(false);
   const [printInvoices, setPrintInvoices] = useState<Invoice[]>([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [sortKey, setSortKey] = useState<SortKey>('createdAt');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
-  const [columnVisibility, setColumnVisibility] = useState<Record<ColumnKey, boolean>>({
+  const [currentPage, setCurrentPage] = useState(savedView?.currentPage ?? 1);
+  const [pageSize, setPageSize] = useState<number>(savedView?.pageSize ?? 10);
+  const [sortKey, setSortKey] = useState<SortKey>(savedView?.sortKey ?? 'createdAt');
+  const [sortDirection, setSortDirection] = useState<SortDirection>(savedView?.sortDirection ?? 'desc');
+  const [columnVisibility, setColumnVisibility] = useState<Record<ColumnKey, boolean>>(savedView?.columnVisibility ?? {
     company: true,
     date: true,
     buyer: true,
@@ -302,8 +306,31 @@ export default function InvoicesList() {
   };
 
   useEffect(() => {
+    if (invoices === undefined) return;
     setCurrentPage((page) => Math.min(page, totalPages));
-  }, [totalPages]);
+  }, [invoices, totalPages]);
+
+  useEffect(() => {
+    if (![10, 25, 50, 100].includes(pageSize)) return;
+    saveInvoiceListView(user?.id, {
+      currentPage,
+      pageSize: pageSize as 10 | 25 | 50 | 100,
+      searchQuery,
+      showAdvancedFilters,
+      organizationFilter,
+      dateFrom,
+      dateTo,
+      amountMin,
+      amountMax,
+      sortKey,
+      sortDirection,
+      columnVisibility,
+    });
+  }, [
+    user?.id, currentPage, pageSize, searchQuery, showAdvancedFilters,
+    organizationFilter, dateFrom, dateTo, amountMin, amountMax,
+    sortKey, sortDirection, columnVisibility,
+  ]);
 
   const handleSort = (nextKey: SortKey) => {
     if (sortKey === nextKey) {
