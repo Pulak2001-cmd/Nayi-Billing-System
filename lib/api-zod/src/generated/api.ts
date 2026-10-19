@@ -77,6 +77,7 @@ export const ListAdminUsersResponseItem = zod.object({
   "bankName": zod.string(),
   "invoicePrefix": zod.string(),
   "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
   "signaturePath": zod.string().nullable(),
   "logoUrl": zod.string().nullable(),
   "signatureUrl": zod.string().nullable(),
@@ -126,6 +127,7 @@ export const CreateUserResponse = zod.object({
   "bankName": zod.string(),
   "invoicePrefix": zod.string(),
   "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
   "signaturePath": zod.string().nullable(),
   "logoUrl": zod.string().nullable(),
   "signatureUrl": zod.string().nullable(),
@@ -187,6 +189,7 @@ export const UpdateUserCompanyAccessResponse = zod.object({
   "bankName": zod.string(),
   "invoicePrefix": zod.string(),
   "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
   "signaturePath": zod.string().nullable(),
   "logoUrl": zod.string().nullable(),
   "signatureUrl": zod.string().nullable(),
@@ -196,6 +199,40 @@ export const UpdateUserCompanyAccessResponse = zod.object({
   "accentColor": zod.string(),
   "createdAt": zod.string()
 })),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Update company logo background
+ */
+export const UpdateCompanyBrandingParams = zod.object({
+  "companyKey": zod.coerce.string()
+})
+
+export const UpdateCompanyBrandingBody = zod.object({
+  "logoBackground": zod.enum(['dark', 'light'])
+})
+
+export const UpdateCompanyBrandingResponse = zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
   "createdAt": zod.string()
 })
 
@@ -221,6 +258,7 @@ export const ListInvoicesResponseItem = zod.object({
   "bankName": zod.string(),
   "invoicePrefix": zod.string(),
   "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
   "signaturePath": zod.string().nullable(),
   "logoUrl": zod.string().nullable(),
   "signatureUrl": zod.string().nullable(),
@@ -315,6 +353,7 @@ export const CreateInvoiceResponse = zod.object({
   "bankName": zod.string(),
   "invoicePrefix": zod.string(),
   "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
   "signaturePath": zod.string().nullable(),
   "logoUrl": zod.string().nullable(),
   "signatureUrl": zod.string().nullable(),
@@ -370,6 +409,7 @@ export const ListCompaniesResponseItem = zod.object({
   "bankName": zod.string(),
   "invoicePrefix": zod.string(),
   "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
   "signaturePath": zod.string().nullable(),
   "logoUrl": zod.string().nullable(),
   "signatureUrl": zod.string().nullable(),
@@ -416,6 +456,7 @@ export const CreateCompanyBody = zod.object({
   "bankName": zod.string().min(createCompanyBodyBankNameMin).max(createCompanyBodyBankNameMax),
   "invoicePrefix": zod.string().min(1).max(createCompanyBodyInvoicePrefixMax),
   "logoPath": zod.string(),
+  "logoBackground": zod.enum(['dark', 'light']).optional(),
   "signaturePath": zod.string()
 })
 
@@ -430,6 +471,7 @@ export const CreateCompanyResponse = zod.object({
   "bankName": zod.string(),
   "invoicePrefix": zod.string(),
   "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
   "signaturePath": zod.string().nullable(),
   "logoUrl": zod.string().nullable(),
   "signatureUrl": zod.string().nullable(),
@@ -576,6 +618,7 @@ export const GetInvoiceStatsResponse = zod.object({
   "bankName": zod.string(),
   "invoicePrefix": zod.string(),
   "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
   "signaturePath": zod.string().nullable(),
   "logoUrl": zod.string().nullable(),
   "signatureUrl": zod.string().nullable(),
@@ -643,6 +686,7 @@ export const GetInvoiceResponse = zod.object({
   "bankName": zod.string(),
   "invoicePrefix": zod.string(),
   "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
   "signaturePath": zod.string().nullable(),
   "logoUrl": zod.string().nullable(),
   "signatureUrl": zod.string().nullable(),
@@ -740,6 +784,7 @@ export const UpdateInvoiceResponse = zod.object({
   "bankName": zod.string(),
   "invoicePrefix": zod.string(),
   "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
   "signaturePath": zod.string().nullable(),
   "logoUrl": zod.string().nullable(),
   "signatureUrl": zod.string().nullable(),

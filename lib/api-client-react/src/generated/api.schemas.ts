@@ -47,6 +47,14 @@ export const AdminUserRole = {
   user: 'user',
 } as const;
 
+export type LogoBackground = typeof LogoBackground[keyof typeof LogoBackground];
+
+
+export const LogoBackground = {
+  dark: 'dark',
+  light: 'light',
+} as const;
+
 export interface Company {
   key: string;
   name: string;
@@ -59,6 +67,7 @@ export interface Company {
   invoicePrefix: string;
   /** @nullable */
   logoPath: string | null;
+  logoBackground: LogoBackground;
   /** @nullable */
   signaturePath: string | null;
   /** @nullable */
@@ -129,6 +138,10 @@ export interface ErrorResponse {
   error: string;
 }
 
+export interface CompanyBrandingInput {
+  logoBackground: LogoBackground;
+}
+
 export interface CompanyInput {
   /**
      * @minLength 2
@@ -166,6 +179,7 @@ export interface CompanyInput {
      */
   invoicePrefix: string;
   logoPath: string;
+  logoBackground?: LogoBackground;
   signaturePath: string;
 }
 

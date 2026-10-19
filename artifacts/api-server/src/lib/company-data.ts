@@ -68,6 +68,7 @@ export function companyAssetUrl(path: string | null): string | null {
 export function normalizeCompany(company: typeof companiesTable.$inferSelect) {
   return {
     ...company,
+    logoBackground: company.logoBackground ?? (company.key === "arindam_mondal" ? "light" : "dark"),
     createdAt:
       company.createdAt instanceof Date
         ? company.createdAt.toISOString()

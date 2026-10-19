@@ -49,7 +49,7 @@ export function InvoiceDocument({
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '18px 28px 14px', background: '#fff', borderBottom: `1.5px solid ${border}` }}>
-        <div style={{ background: isArindamMondal ? '#fff' : '#111', padding: 6, borderRadius: 6, flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.18)', border: isArindamMondal ? `1px solid ${border}` : undefined }}>
+        <div style={{ background: issuer.logoBackground === 'light' ? '#fff' : '#111', padding: 6, borderRadius: 6, flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.18)', border: issuer.logoBackground === 'light' ? `1px solid ${border}` : undefined, printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}>
           <img
             src={issuer.logo}
             alt={issuer.logoAlt}

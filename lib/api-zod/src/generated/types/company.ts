@@ -5,6 +5,7 @@
  * Nayi Haveli Billing API
  * OpenAPI spec version: 0.1.0
  */
+import type { LogoBackground } from './logoBackground';
 
 export interface Company {
   key: string;
@@ -18,6 +19,7 @@ export interface Company {
   invoicePrefix: string;
   /** @nullable */
   logoPath: string | null;
+  logoBackground: LogoBackground;
   /** @nullable */
   signaturePath: string | null;
   /** @nullable */

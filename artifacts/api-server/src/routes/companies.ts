@@ -1,11 +1,12 @@
 import { Router, type IRouter } from "express";
-import { CreateCompanyBody } from "@workspace/api-zod";
+import { CreateCompanyBody, UpdateCompanyBrandingBody } from "@workspace/api-zod";
+import { eq } from "drizzle-orm";
 import { companiesTable, db, userCompanyAccessTable } from "@workspace/db";
 import {
   listCompanyRows,
   normalizeCompany,
 } from "../lib/company-data";
-import { type AuthUser } from "../lib/auth";
+import { canAccessCompany, type AuthUser } from "../lib/auth";
 
 const router: IRouter = Router();
 
@@ -70,6 +71,7 @@ router.post("/companies", async (req, res): Promise<void> => {
           bankName: input.bankName.trim(),
           invoicePrefix: input.invoicePrefix.trim().toUpperCase(),
           logoPath,
+          logoBackground: input.logoBackground ?? "dark",
           signaturePath,
         })
         .returning();
@@ -92,6 +94,29 @@ router.post("/companies", async (req, res): Promise<void> => {
     }
     throw error;
   }
+});
+
+router.patch("/companies/:companyKey/branding", async (req, res): Promise<void> => {
+  const user = res.locals.authUser as AuthUser;
+  const companyKey = req.params.companyKey;
+  if (!(await canAccessCompany(user, companyKey))) {
+    res.status(403).json({ error: "You do not have access to this company." });
+    return;
+  }
+  const parsed = UpdateCompanyBrandingBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Select a dark or light logo background." });
+    return;
+  }
+  const [company] = await db.update(companiesTable)
+    .set({ logoBackground: parsed.data.logoBackground })
+    .where(eq(companiesTable.key, companyKey))
+    .returning();
+  if (!company) {
+    res.status(404).json({ error: "Company not found." });
+    return;
+  }
+  res.json(normalizeCompany(company));
 });
 
 export default router;

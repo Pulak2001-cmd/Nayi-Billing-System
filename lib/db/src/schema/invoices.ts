@@ -16,6 +16,7 @@ export const companiesTable = pgTable(
     bankName: text("bank_name").notNull(),
     invoicePrefix: text("invoice_prefix").notNull(),
     logoPath: text("logo_path"),
+    logoBackground: text("logo_background", { enum: ["dark", "light"] }),
     signaturePath: text("signature_path"),
     businessType: text("business_type").notNull().default(""),
     tagline: text("tagline").notNull().default(""),

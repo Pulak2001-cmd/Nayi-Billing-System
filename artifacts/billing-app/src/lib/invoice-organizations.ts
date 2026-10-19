@@ -13,6 +13,7 @@ export type InvoiceIssuer = {
     ifscCode: string;
     bankName: string;
     logo: string;
+    logoBackground: 'dark' | 'light';
     signature?: string | null;
     logoAlt: string;
     primary: string;
@@ -36,6 +37,7 @@ export const INVOICE_ORGANIZATIONS: Record<string, InvoiceIssuer> = {
     ifscCode: 'ICIC0003331',
     bankName: 'ICICI Bank',
     logo: nayeHaveliLogo,
+    logoBackground: 'dark',
     logoAlt: 'Naye Haveli',
     primary: '#1a3a2a',
     accent: '#b8860b',
@@ -56,6 +58,7 @@ export const INVOICE_ORGANIZATIONS: Record<string, InvoiceIssuer> = {
     ifscCode: 'ICIC0003331',
     bankName: 'ICICI Bank',
     logo: arindamMondalLogo,
+    logoBackground: 'light',
     logoAlt: 'Arindam Mondal',
     primary: '#082b5c',
     accent: '#ad7c05',
@@ -85,6 +88,7 @@ export function getInvoiceOrganization(
     ifscCode: company.ifscCode,
     bankName: company.bankName,
     logo: company.logoUrl || fallback.logo,
+    logoBackground: company.logoBackground ?? fallback.logoBackground,
     signature: company.signatureUrl,
     logoAlt: company.name,
     primary: company.primaryColor,

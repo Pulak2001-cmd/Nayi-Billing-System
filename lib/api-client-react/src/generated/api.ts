@@ -25,6 +25,7 @@ import type {
   AuthUser,
   ChangePasswordInput,
   Company,
+  CompanyBrandingInput,
   CompanyInput,
   CreateUserInput,
   ErrorResponse,
@@ -659,6 +660,78 @@ export const useUpdateUserCompanyAccess = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getUpdateUserCompanyAccessMutationOptions(options));
+    }
+
+export const getUpdateCompanyBrandingUrl = (companyKey: string,) => {
+
+
+
+
+  return `/api/companies/${companyKey}/branding`
+}
+
+/**
+ * @summary Update company logo background
+ */
+export const updateCompanyBranding = async (companyKey: string,
+    companyBrandingInput: CompanyBrandingInput, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getUpdateCompanyBrandingUrl(companyKey),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyBrandingInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCompanyBrandingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyBranding>>, TError,{companyKey: string;data: BodyType<CompanyBrandingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCompanyBranding>>, TError,{companyKey: string;data: BodyType<CompanyBrandingInput>}, TContext> => {
+
+const mutationKey = ['updateCompanyBranding'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCompanyBranding>>, {companyKey: string;data: BodyType<CompanyBrandingInput>}> = (props) => {
+          const {companyKey,data} = props ?? {};
+
+          return  updateCompanyBranding(companyKey,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCompanyBrandingMutationResult = NonNullable<Awaited<ReturnType<typeof updateCompanyBranding>>>
+    export type UpdateCompanyBrandingMutationBody = BodyType<CompanyBrandingInput>
+    export type UpdateCompanyBrandingMutationError = ErrorType<void>
+
+    /**
+ * @summary Update company logo background
+ */
+export const useUpdateCompanyBranding = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompanyBranding>>, TError,{companyKey: string;data: BodyType<CompanyBrandingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCompanyBranding>>,
+        TError,
+        {companyKey: string;data: BodyType<CompanyBrandingInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCompanyBrandingMutationOptions(options));
     }
 
 export const getListInvoicesUrl = () => {

@@ -3,6 +3,8 @@ import {
   getListCompaniesQueryKey,
   requestUploadUrl,
   useCreateCompany,
+  useUpdateCompanyBranding,
+  type LogoBackground,
   useListCompanies,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -47,10 +49,12 @@ function validateImage(file: File | null, label: string) {
 export default function CompaniesPage() {
   const { data: companies, isLoading, isError } = useListCompanies();
   const createCompany = useCreateCompany();
+  const updateBranding = useUpdateCompanyBranding();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { user } = useAuth();
   const [showForm, setShowForm] = useState(false);
+  const [logoBackground, setLogoBackground] = useState<LogoBackground>('dark');
   const [logo, setLogo] = useState<File | null>(null);
   const [signature, setSignature] = useState<File | null>(null);
   const [progress, setProgress] = useState(0);
@@ -96,7 +100,7 @@ export default function CompaniesPage() {
       const logoPath = await upload(logo!, 0);
       const signaturePath = await upload(signature!, 50);
       await createCompany.mutateAsync({
-        data: { ...form, logoPath, signaturePath },
+        data: { ...form, logoPath, signaturePath, logoBackground },
       });
       await queryClient.invalidateQueries({ queryKey: getListCompaniesQueryKey() });
       setForm({
@@ -109,6 +113,7 @@ export default function CompaniesPage() {
         invoicePrefix: '',
       });
       setLogo(null);
+      setLogoBackground('dark');
       setSignature(null);
       setShowForm(false);
       toast({ title: 'Company added', description: 'It is now available for new invoices.' });
@@ -121,6 +126,22 @@ export default function CompaniesPage() {
     } finally {
       setSubmitting(false);
       setProgress(0);
+    }
+  }
+
+  async function changeLogoBackground(companyKey: string, value: LogoBackground) {
+    try {
+      await updateBranding.mutateAsync({ companyKey, data: { logoBackground: value } });
+      await queryClient.invalidateQueries({
+        predicate: (query) => {
+          const path = query.queryKey[0];
+          return typeof path === 'string' &&
+            (path === '/api/companies' || path.startsWith('/api/invoices'));
+        },
+      });
+      toast({ title: 'Logo background updated', description: 'Invoice previews and printouts will use this background.' });
+    } catch {
+      toast({ title: 'Could not update logo background', description: 'Please try again.', variant: 'destructive' });
     }
   }
 
@@ -185,7 +206,8 @@ export default function CompaniesPage() {
                   ].map(([id, label, preview, setter]) => (
                     <div className="space-y-2" key={id as string}>
                       <Label htmlFor={id as string}>{label as string} *</Label>
-                      <label className="flex min-h-32 cursor-pointer items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 p-4">
+                      <label className="flex min-h-32 cursor-pointer items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 p-4"
+                        style={id === 'logo' && preview ? { background: logoBackground === 'dark' ? '#111' : '#fff' } : undefined}>
                         {preview ? (
                           <img src={preview as string} alt={`${label} preview`} className="h-24 max-w-full object-contain" />
                         ) : (
@@ -205,6 +227,15 @@ export default function CompaniesPage() {
                       </label>
                     </div>
                   ))}
+                  <div className="space-y-2">
+                    <Label htmlFor="logo-background">Logo background</Label>
+                    <select id="logo-background" value={logoBackground}
+                      onChange={(event) => setLogoBackground(event.target.value as LogoBackground)}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                      <option value="dark">Dark</option>
+                      <option value="light">Light</option>
+                    </select>
+                  </div>
                 </div>
                 {submitting && <Progress value={progress} />}
                 <Button type="submit" disabled={submitting}>
@@ -227,7 +258,7 @@ export default function CompaniesPage() {
               return (
                 <Card key={company.key}>
                   <CardContent className="flex gap-4 p-5">
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg border bg-white p-2">
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg border p-2" style={{ background: issuer.logoBackground === 'dark' ? '#111' : '#fff' }}>
                       {issuer.logo ? <img src={issuer.logo} alt={company.name} className="max-h-full max-w-full object-contain" /> : <Building2 />}
                     </div>
                     <div className="min-w-0 space-y-1">
@@ -237,6 +268,17 @@ export default function CompaniesPage() {
                       <p className="text-sm"><span className="font-medium">Bank:</span> {company.bankName} · {company.accountNumber}</p>
                       <p className="text-sm"><span className="font-medium">IFSC:</span> {company.ifscCode}</p>
                       <p className="text-sm"><span className="font-medium">Invoice prefix:</span> {company.invoicePrefix}</p>
+                      <div className="pt-2 space-y-1">
+                        <Label htmlFor={`logo-background-${company.key}`}>Logo background</Label>
+                        <select id={`logo-background-${company.key}`}
+                          value={issuer.logoBackground}
+                          disabled={updateBranding.isPending}
+                          onChange={(event) => changeLogoBackground(company.key, event.target.value as LogoBackground)}
+                          className="block h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
+                          <option value="dark">Dark</option>
+                          <option value="light">Light</option>
+                        </select>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
