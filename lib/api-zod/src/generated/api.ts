@@ -484,6 +484,73 @@ export const CreateCompanyResponse = zod.object({
 
 
 /**
+ * @summary Edit an issuing company without changing its key or existing invoice numbers
+ */
+export const UpdateCompanyParams = zod.object({
+  "companyKey": zod.coerce.string()
+})
+
+export const updateCompanyBodyNameMin = 2;
+export const updateCompanyBodyNameMax = 120;
+
+export const updateCompanyBodyAddressMin = 3;
+export const updateCompanyBodyAddressMax = 500;
+
+export const updateCompanyBodyGstinMin = 3;
+export const updateCompanyBodyGstinMax = 30;
+
+export const updateCompanyBodyAccountNumberMin = 3;
+export const updateCompanyBodyAccountNumberMax = 50;
+
+export const updateCompanyBodyIfscCodeMin = 4;
+export const updateCompanyBodyIfscCodeMax = 20;
+
+export const updateCompanyBodyBankNameMin = 2;
+export const updateCompanyBodyBankNameMax = 120;
+
+export const updateCompanyBodyInvoicePrefixMax = 12;
+
+export const updateCompanyBodyLogoPathRegExp = new RegExp('^/objects/company-assets/[a-f0-9-]+$');
+export const updateCompanyBodySignaturePathRegExp = new RegExp('^/objects/company-assets/[a-f0-9-]+$');
+
+
+export const UpdateCompanyBody = zod.object({
+  "name": zod.string().min(updateCompanyBodyNameMin).max(updateCompanyBodyNameMax),
+  "address": zod.string().min(updateCompanyBodyAddressMin).max(updateCompanyBodyAddressMax),
+  "gstin": zod.string().min(updateCompanyBodyGstinMin).max(updateCompanyBodyGstinMax),
+  "accountNumber": zod.string().min(updateCompanyBodyAccountNumberMin).max(updateCompanyBodyAccountNumberMax),
+  "ifscCode": zod.string().min(updateCompanyBodyIfscCodeMin).max(updateCompanyBodyIfscCodeMax),
+  "bankName": zod.string().min(updateCompanyBodyBankNameMin).max(updateCompanyBodyBankNameMax),
+  "invoicePrefix": zod.string().min(1).max(updateCompanyBodyInvoicePrefixMax),
+  "logoPath": zod.string().regex(updateCompanyBodyLogoPathRegExp).optional(),
+  "signaturePath": zod.string().regex(updateCompanyBodySignaturePathRegExp).optional(),
+  "logoBackground": zod.enum(['dark', 'light']).optional()
+})
+
+export const UpdateCompanyResponse = zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+})
+
+
+/**
  * @summary Request a short-lived company image upload URL
  */
 export const requestUploadUrlBodySizeMax = 5242880;

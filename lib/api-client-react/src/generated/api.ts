@@ -27,6 +27,7 @@ import type {
   Company,
   CompanyBrandingInput,
   CompanyInput,
+  CompanyUpdate,
   CreateUserInput,
   ErrorResponse,
   GetNextInvoiceNumberParams,
@@ -1028,6 +1029,78 @@ export const useCreateCompany = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getCreateCompanyMutationOptions(options));
+    }
+
+export const getUpdateCompanyUrl = (companyKey: string,) => {
+
+
+
+
+  return `/api/companies/${companyKey}`
+}
+
+/**
+ * @summary Edit an issuing company without changing its key or existing invoice numbers
+ */
+export const updateCompany = async (companyKey: string,
+    companyUpdate: CompanyUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Company> => {
+
+  return customFetch<Company>(getUpdateCompanyUrl(companyKey),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(companyUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateCompanyMutationOptions = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompany>>, TError,{companyKey: string;data: BodyType<CompanyUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCompany>>, TError,{companyKey: string;data: BodyType<CompanyUpdate>}, TContext> => {
+
+const mutationKey = ['updateCompany'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCompany>>, {companyKey: string;data: BodyType<CompanyUpdate>}> = (props) => {
+          const {companyKey,data} = props ?? {};
+
+          return  updateCompany(companyKey,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCompanyMutationResult = NonNullable<Awaited<ReturnType<typeof updateCompany>>>
+    export type UpdateCompanyMutationBody = BodyType<CompanyUpdate>
+    export type UpdateCompanyMutationError = ErrorType<ErrorResponse | void>
+
+    /**
+ * @summary Edit an issuing company without changing its key or existing invoice numbers
+ */
+export const useUpdateCompany = <TError = ErrorType<ErrorResponse | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCompany>>, TError,{companyKey: string;data: BodyType<CompanyUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCompany>>,
+        TError,
+        {companyKey: string;data: BodyType<CompanyUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCompanyMutationOptions(options));
     }
 
 export const getRequestUploadUrlUrl = () => {

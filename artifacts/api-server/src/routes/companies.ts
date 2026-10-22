@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { CreateCompanyBody, UpdateCompanyBrandingBody } from "@workspace/api-zod";
+import { CreateCompanyBody, UpdateCompanyBody, UpdateCompanyBrandingBody } from "@workspace/api-zod";
 import { eq } from "drizzle-orm";
 import { companiesTable, db, userCompanyAccessTable } from "@workspace/db";
 import {
@@ -90,6 +90,47 @@ router.post("/companies", async (req, res): Promise<void> => {
       res.status(409).json({
         error: "A company with this name or invoice prefix already exists.",
       });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.patch("/companies/:companyKey", async (req, res): Promise<void> => {
+  const user = res.locals.authUser as AuthUser;
+  const companyKey = req.params.companyKey;
+  if (!(await canAccessCompany(user, companyKey))) {
+    res.status(403).json({ error: "You do not have access to this company." });
+    return;
+  }
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+    ? Object.fromEntries(Object.entries(req.body).map(([key, value]) => [
+        key, typeof value === "string" ? value.trim() : value,
+      ]))
+    : req.body;
+  const parsed = UpdateCompanyBody.safeParse(body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Please complete every company field and check image uploads." });
+    return;
+  }
+  try {
+    const [company] = await db.update(companiesTable)
+      .set({
+        ...parsed.data,
+        gstin: parsed.data.gstin.toUpperCase(),
+        ifscCode: parsed.data.ifscCode.toUpperCase(),
+        invoicePrefix: parsed.data.invoicePrefix.toUpperCase(),
+      })
+      .where(eq(companiesTable.key, companyKey))
+      .returning();
+    if (!company) {
+      res.status(404).json({ error: "Company not found." });
+      return;
+    }
+    res.json(normalizeCompany(company));
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "A company with this name or invoice prefix already exists." });
       return;
     }
     throw error;

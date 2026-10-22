@@ -1,14 +1,16 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   getListCompaniesQueryKey,
   requestUploadUrl,
   useCreateCompany,
+  useUpdateCompany,
   useUpdateCompanyBranding,
+  type Company,
   type LogoBackground,
   useListCompanies,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Building2, ImagePlus, Loader2, Plus } from 'lucide-react';
+import { Building2, ImagePlus, Loader2, Pencil, Plus } from 'lucide-react';
 import { Layout } from '@/components/layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,6 +23,10 @@ import { useAuth } from '@/lib/auth';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const EMPTY_FORM = {
+  name: '', address: '', gstin: '', accountNumber: '',
+  ifscCode: '', bankName: '', invoicePrefix: '',
+};
 
 function uploadWithProgress(url: string, file: File, onProgress: (value: number) => void) {
   return new Promise<void>((resolve, reject) => {
@@ -49,31 +55,60 @@ function validateImage(file: File | null, label: string) {
 export default function CompaniesPage() {
   const { data: companies, isLoading, isError } = useListCompanies();
   const createCompany = useCreateCompany();
+  const updateCompany = useUpdateCompany();
   const updateBranding = useUpdateCompanyBranding();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { user } = useAuth();
   const [showForm, setShowForm] = useState(false);
+  const [editingCompany, setEditingCompany] = useState<Company | null>(null);
   const [logoBackground, setLogoBackground] = useState<LogoBackground>('dark');
   const [logo, setLogo] = useState<File | null>(null);
   const [signature, setSignature] = useState<File | null>(null);
   const [progress, setProgress] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({
-    name: '',
-    address: '',
-    gstin: '',
-    accountNumber: '',
-    ifscCode: '',
-    bankName: '',
-    invoicePrefix: '',
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const logoPreview = useMemo(() => (logo ? URL.createObjectURL(logo) : null), [logo]);
   const signaturePreview = useMemo(
     () => (signature ? URL.createObjectURL(signature) : null),
     [signature],
   );
+  useEffect(() => () => { if (logoPreview) URL.revokeObjectURL(logoPreview); }, [logoPreview]);
+  useEffect(() => () => { if (signaturePreview) URL.revokeObjectURL(signaturePreview); }, [signaturePreview]);
+
+  function resetForm() {
+    setForm(EMPTY_FORM);
+    setEditingCompany(null);
+    setLogo(null);
+    setSignature(null);
+    setLogoBackground('dark');
+    setShowForm(false);
+  }
+
+  function editCompany(company: Company) {
+    setEditingCompany(company);
+    setForm({
+      name: company.name, address: company.address, gstin: company.gstin,
+      accountNumber: company.accountNumber, ifscCode: company.ifscCode,
+      bankName: company.bankName, invoicePrefix: company.invoicePrefix,
+    });
+    setLogoBackground(company.logoBackground);
+    setLogo(null);
+    setSignature(null);
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function refreshCompanyViews() {
+    await queryClient.invalidateQueries({
+      predicate: (query) => {
+        const path = query.queryKey[0];
+        return typeof path === 'string' &&
+          (path === '/api/companies' || path.startsWith('/api/invoices'));
+      },
+    });
+  }
 
   async function upload(file: File, offset: number) {
     const ticket = await requestUploadUrl({
@@ -89,7 +124,8 @@ export default function CompaniesPage() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    const imageError = validateImage(logo, 'Logo') || validateImage(signature, 'Signature');
+    const imageError = (!editingCompany || logo ? validateImage(logo, 'Logo') : null) ||
+      (!editingCompany || signature ? validateImage(signature, 'Signature') : null);
     if (imageError) {
       toast({ title: 'Check the images', description: imageError, variant: 'destructive' });
       return;
@@ -97,29 +133,29 @@ export default function CompaniesPage() {
     setSubmitting(true);
     setProgress(1);
     try {
-      const logoPath = await upload(logo!, 0);
-      const signaturePath = await upload(signature!, 50);
-      await createCompany.mutateAsync({
-        data: { ...form, logoPath, signaturePath, logoBackground },
+      const logoPath = logo ? await upload(logo, 0) : undefined;
+      const signaturePath = signature ? await upload(signature, 50) : undefined;
+      if (editingCompany) {
+        await updateCompany.mutateAsync({
+          companyKey: editingCompany.key,
+          data: { ...form, logoBackground, ...(logoPath ? { logoPath } : {}), ...(signaturePath ? { signaturePath } : {}) },
+        });
+        await refreshCompanyViews();
+      } else {
+        await createCompany.mutateAsync({
+          data: { ...form, logoPath: logoPath!, signaturePath: signaturePath!, logoBackground },
+        });
+        await queryClient.invalidateQueries({ queryKey: getListCompaniesQueryKey() });
+      }
+      const wasEditing = Boolean(editingCompany);
+      resetForm();
+      toast({
+        title: wasEditing ? 'Company updated' : 'Company added',
+        description: wasEditing ? 'The updated details are now used on invoices.' : 'It is now available for new invoices.',
       });
-      await queryClient.invalidateQueries({ queryKey: getListCompaniesQueryKey() });
-      setForm({
-        name: '',
-        address: '',
-        gstin: '',
-        accountNumber: '',
-        ifscCode: '',
-        bankName: '',
-        invoicePrefix: '',
-      });
-      setLogo(null);
-      setLogoBackground('dark');
-      setSignature(null);
-      setShowForm(false);
-      toast({ title: 'Company added', description: 'It is now available for new invoices.' });
     } catch {
       toast({
-        title: 'Could not add company',
+        title: editingCompany ? 'Could not update company' : 'Could not add company',
         description: 'Check that the company name and invoice prefix are unique, then try again.',
         variant: 'destructive',
       });
@@ -132,13 +168,7 @@ export default function CompaniesPage() {
   async function changeLogoBackground(companyKey: string, value: LogoBackground) {
     try {
       await updateBranding.mutateAsync({ companyKey, data: { logoBackground: value } });
-      await queryClient.invalidateQueries({
-        predicate: (query) => {
-          const path = query.queryKey[0];
-          return typeof path === 'string' &&
-            (path === '/api/companies' || path.startsWith('/api/invoices'));
-        },
-      });
+      await refreshCompanyViews();
       toast({ title: 'Logo background updated', description: 'Invoice previews and printouts will use this background.' });
     } catch {
       toast({ title: 'Could not update logo background', description: 'Please try again.', variant: 'destructive' });
@@ -154,7 +184,10 @@ export default function CompaniesPage() {
             <p className="text-sm text-muted-foreground">Manage invoice issuers and their branding.</p>
           </div>
           {user && (
-            <Button onClick={() => setShowForm((value) => !value)}>
+            <Button disabled={submitting} onClick={() => {
+              if (showForm) resetForm();
+              else { resetForm(); setShowForm(true); }
+            }}>
               <Plus className="mr-2 h-4 w-4" />
               {showForm ? 'Close form' : 'Add company'}
             </Button>
@@ -163,9 +196,16 @@ export default function CompaniesPage() {
 
         {user && showForm && (
           <Card>
-            <CardHeader><CardTitle className="font-serif">New company</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="font-serif">{editingCompany ? `Edit company: ${editingCompany.name}` : 'New company'}</CardTitle></CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-5">
+                {editingCompany && (
+                  <p className="text-sm text-muted-foreground">
+                    Changes will appear on existing and new invoices. Existing invoice numbers will not change.
+                    Leave logo and signature uploads unchanged to keep the current images.
+                  </p>
+                )}
+                <fieldset disabled={submitting} className="space-y-5">
                 <div className="grid gap-4 md:grid-cols-2">
                   {[
                     ['name', 'Company Name'],
@@ -201,11 +241,11 @@ export default function CompaniesPage() {
                     />
                   </div>
                   {[
-                    ['logo', 'Logo', logoPreview, setLogo],
-                    ['signature', 'Signature', signaturePreview, setSignature],
+                    ['logo', 'Logo', logoPreview || (editingCompany ? getInvoiceOrganization(editingCompany.key, editingCompany).logo : null), setLogo],
+                    ['signature', 'Signature', signaturePreview || editingCompany?.signatureUrl, setSignature],
                   ].map(([id, label, preview, setter]) => (
                     <div className="space-y-2" key={id as string}>
-                      <Label htmlFor={id as string}>{label as string} *</Label>
+                      <Label htmlFor={id as string}>{label as string}{editingCompany ? ' (replace image, optional)' : ' *'}</Label>
                       <label className="flex min-h-32 cursor-pointer items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 p-4"
                         style={id === 'logo' && preview ? { background: logoBackground === 'dark' ? '#111' : '#fff' } : undefined}>
                         {preview ? (
@@ -240,8 +280,12 @@ export default function CompaniesPage() {
                 {submitting && <Progress value={progress} />}
                 <Button type="submit" disabled={submitting}>
                   {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save company
+                  {editingCompany ? 'Save changes' : 'Save company'}
                 </Button>
+                <Button type="button" variant="outline" disabled={submitting} onClick={resetForm} className="ml-2">
+                  Cancel
+                </Button>
+                </fieldset>
               </form>
             </CardContent>
           </Card>
@@ -272,13 +316,18 @@ export default function CompaniesPage() {
                         <Label htmlFor={`logo-background-${company.key}`}>Logo background</Label>
                         <select id={`logo-background-${company.key}`}
                           value={issuer.logoBackground}
-                          disabled={updateBranding.isPending}
+                          disabled={updateBranding.isPending || submitting || Boolean(editingCompany)}
                           onChange={(event) => changeLogoBackground(company.key, event.target.value as LogoBackground)}
                           className="block h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
                           <option value="dark">Dark</option>
                           <option value="light">Light</option>
                         </select>
                       </div>
+                      <Button type="button" variant="outline" size="sm" className="mt-3"
+                        disabled={submitting || updateBranding.isPending}
+                        onClick={() => editCompany(company)}>
+                        <Pencil className="mr-2 h-4 w-4" /> Edit company
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>

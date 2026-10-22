@@ -41,23 +41,7 @@ export async function ensureDefaultCompanies(): Promise<void> {
     await db
       .insert(companiesTable)
       .values(company)
-      .onConflictDoUpdate({
-        target: companiesTable.key,
-        set: {
-          name: company.name,
-          address: company.address,
-          state: company.state,
-          gstin: company.gstin,
-          accountNumber: company.accountNumber,
-          ifscCode: company.ifscCode,
-          bankName: company.bankName,
-          invoicePrefix: company.invoicePrefix,
-          businessType: company.businessType,
-          tagline: company.tagline,
-          primaryColor: company.primaryColor,
-          accentColor: company.accentColor,
-        },
-      });
+      .onConflictDoNothing({ target: companiesTable.key });
   }
 }
 

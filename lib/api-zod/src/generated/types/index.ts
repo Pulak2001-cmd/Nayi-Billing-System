@@ -15,6 +15,7 @@ export * from './changePasswordInput';
 export * from './company';
 export * from './companyBrandingInput';
 export * from './companyInput';
+export * from './companyUpdate';
 export * from './createUserInput';
 export * from './errorResponse';
 export * from './getNextInvoiceNumberParams';

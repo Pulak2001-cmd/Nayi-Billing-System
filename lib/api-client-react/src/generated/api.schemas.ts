@@ -184,6 +184,49 @@ export interface CompanyInput {
   signaturePath: string;
 }
 
+export interface CompanyUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  address: string;
+  /**
+     * @minLength 3
+     * @maxLength 30
+     */
+  gstin: string;
+  /**
+     * @minLength 3
+     * @maxLength 50
+     */
+  accountNumber: string;
+  /**
+     * @minLength 4
+     * @maxLength 20
+     */
+  ifscCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  bankName: string;
+  /**
+     * @minLength 1
+     * @maxLength 12
+     */
+  invoicePrefix: string;
+  /** @pattern ^/objects/company-assets/[a-f0-9-]+$ */
+  logoPath?: string;
+  /** @pattern ^/objects/company-assets/[a-f0-9-]+$ */
+  signaturePath?: string;
+  logoBackground?: LogoBackground;
+}
+
 export type RequestUploadUrlInputContentType = typeof RequestUploadUrlInputContentType[keyof typeof RequestUploadUrlInputContentType];
 
 
