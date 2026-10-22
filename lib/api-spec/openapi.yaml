@@ -541,6 +541,7 @@ components:
         - none
         - split_18
         - flat_18
+        - igst_18
 
     HealthStatus:
       type: object

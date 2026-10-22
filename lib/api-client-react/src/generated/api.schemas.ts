@@ -18,6 +18,7 @@ export const InvoiceGstOption = {
   none: 'none',
   split_18: 'split_18',
   flat_18: 'flat_18',
+  igst_18: 'igst_18',
 } as const;
 
 export interface HealthStatus {

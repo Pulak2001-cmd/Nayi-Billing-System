@@ -588,8 +588,8 @@ export default function InvoiceEdit() {
                       </>
                     ) : (
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">GST (18%)</span>
-                        <span>₹{gstBreakdown.flatGst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <span className="text-muted-foreground">{gstOption === 'igst_18' ? 'IGST (18%)' : 'GST (18%)'}</span>
+                        <span>₹{(gstOption === 'igst_18' ? gstBreakdown.igst : gstBreakdown.flatGst).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     )}
                   </>

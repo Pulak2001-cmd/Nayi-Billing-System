@@ -7,6 +7,7 @@ export const GST_OPTIONS: Array<{
   { value: 'none', label: 'No GST' },
   { value: 'split_18', label: '9% CGST + 9% SGST' },
   { value: 'flat_18', label: '18% GST' },
+  { value: 'igst_18', label: '18% IGST' },
 ];
 
 function roundCurrency(value: number): number {
@@ -21,13 +22,15 @@ export function getGstBreakdown(
   const cgst = gstOption === 'split_18' ? roundCurrency(subtotal * 0.09) : 0;
   const sgst = gstOption === 'split_18' ? roundCurrency(subtotal * 0.09) : 0;
   const flatGst = gstOption === 'flat_18' ? roundCurrency(subtotal * 0.18) : 0;
-  const tax = roundCurrency(cgst + sgst + flatGst);
+  const igst = gstOption === 'igst_18' ? roundCurrency(subtotal * 0.18) : 0;
+  const tax = roundCurrency(cgst + sgst + flatGst + igst);
 
   return {
     subtotal,
     cgst,
     sgst,
     flatGst,
+    igst,
     tax,
     total: roundCurrency(subtotal + tax),
   };

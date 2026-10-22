@@ -433,7 +433,7 @@ function canonicalizeInvoiceItems(
   }));
 }
 
-type GstOption = "none" | "split_18" | "flat_18";
+type GstOption = "none" | "split_18" | "flat_18" | "igst_18";
 
 function calculateInvoiceTotal(
   items: Array<{ quantity: number; rate: number }>,

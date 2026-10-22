@@ -132,6 +132,14 @@ export function InvoiceDocument({
 
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
         <thead>
+          {invoice.gstOption === 'igst_18' && (
+            <tr style={{ borderBottom: `1px solid ${border}`, background: stripe }}>
+              <td colSpan={6} style={{ padding: '6px 14px', textAlign: 'right', fontWeight: 700 }}>IGST @ 18%</td>
+              <td style={{ padding: '6px 14px', textAlign: 'right', fontWeight: 700 }}>
+                ₹{gstBreakdown.igst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </td>
+            </tr>
+          )}
           <tr style={{ background: green, color: '#fff' }}>
             <Th align="center" w={34}>Sl.</Th>
             <Th align="left">Description of Goods and Services</Th>
