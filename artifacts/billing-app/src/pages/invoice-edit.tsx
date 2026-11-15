@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { CustomerNameInput, ProductDescriptionInput } from '@/components/history-suggestions';
 import { useParams, useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -8,7 +9,8 @@ import {
   getGetInvoiceStatsQueryKey,
   getGetInvoiceQueryKey,
 } from '@workspace/api-client-react';
-import type { InvoiceItemInput } from '@workspace/api-client-react';
+import type { InvoiceGstOption, InvoiceItemInput } from '@workspace/api-client-react';
+import { getInvoiceOrganization } from '@/lib/invoice-organizations';
 import { Layout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,12 +20,20 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Trash2, ArrowLeft } from 'lucide-react';
 import { Link } from 'wouter';
+import { GST_OPTIONS, getGstBreakdown } from '@/lib/gst';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 interface InvoiceFormItem {
   id: string;
   description: string;
   hsnSac: string;
-  quantity: number;
+  quantity: number | '';
   unit: string;
   rate: number;
 }
@@ -53,6 +63,7 @@ export default function InvoiceEdit() {
   const [purpose, setPurpose] = useState('');
   const [termsOfDelivery, setTermsOfDelivery] = useState('');
   const [modeOfPayment, setModeOfPayment] = useState('');
+  const [gstOption, setGstOption] = useState<InvoiceGstOption>('none');
   const [items, setItems] = useState<InvoiceFormItem[]>([
     { id: '1', description: '', hsnSac: '', quantity: 1, unit: 'NOS.', rate: 0 },
   ]);
@@ -76,6 +87,7 @@ export default function InvoiceEdit() {
       setPurpose(invoice.purpose ?? '');
       setTermsOfDelivery(invoice.termsOfDelivery ?? '');
       setModeOfPayment(invoice.modeOfPayment ?? '');
+      setGstOption(invoice.gstOption);
       setItems(
         invoice.items.map((item) => ({
           id: String(item.id),
@@ -105,7 +117,12 @@ export default function InvoiceEdit() {
     setItems(items.map((item) => (item.id === id ? { ...item, [field]: value } : item)));
   };
 
-  const totalAmount = items.reduce((sum, item) => sum + item.quantity * item.rate, 0);
+  const subtotal = items.reduce(
+    (sum, item) => sum + Number(item.quantity) * item.rate,
+    0,
+  );
+  const gstBreakdown = getGstBreakdown(subtotal, gstOption);
+  const totalAmount = gstBreakdown.total;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,10 +137,29 @@ export default function InvoiceEdit() {
       return;
     }
 
+    if (
+      items.some(
+        (item) =>
+          item.quantity === '' ||
+          !Number.isFinite(item.quantity) ||
+          item.quantity <= 0 ||
+          !item.unit.trim() ||
+          !Number.isFinite(item.rate) ||
+          item.rate < 0,
+      )
+    ) {
+      toast({
+        title: 'Check line items',
+        description: 'Every item needs a positive quantity, unit, and valid rate.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     const invoiceItems: InvoiceItemInput[] = items.map((item) => ({
       description: item.description,
       hsnSac: item.hsnSac || null,
-      quantity: item.quantity,
+      quantity: Number(item.quantity),
       unit: item.unit,
       rate: item.rate,
     }));
@@ -147,6 +183,7 @@ export default function InvoiceEdit() {
           purpose: purpose || null,
           termsOfDelivery: termsOfDelivery || null,
           modeOfPayment: modeOfPayment || null,
+          gstOption,
           items: invoiceItems,
         },
       },
@@ -155,6 +192,7 @@ export default function InvoiceEdit() {
           toast({ title: 'Success', description: 'Invoice updated successfully' });
           queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetInvoiceStatsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: ['/api/invoices/directory'] });
           queryClient.invalidateQueries({ queryKey: getGetInvoiceQueryKey(invoiceId) });
           setLocation(`/invoices/${invoiceId}`);
         },
@@ -220,7 +258,18 @@ export default function InvoiceEdit() {
               <CardTitle className="text-xl font-serif">Invoice Details</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <div>
+                  <Label>Issuing Organization</Label>
+                  <div
+                    className="mt-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm font-medium"
+                    data-testid="text-issuing-organization"
+                  >
+                    {getInvoiceOrganization(invoice.organization, invoice.company).name}
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <Label htmlFor="invoiceNumber">Invoice Number *</Label>
                   <Input
@@ -257,10 +306,12 @@ export default function InvoiceEdit() {
               <CardContent className="space-y-4">
                 <div>
                   <Label htmlFor="consigneeName">Name</Label>
-                  <Input
+                  <CustomerNameInput
                     id="consigneeName"
+                    organization={invoice.organization}
                     value={consigneeName}
-                    onChange={(e) => setConsigneeName(e.target.value)}
+                    onValueChange={setConsigneeName}
+                    onSelect={c => { setConsigneeName(c.name); setConsigneeAddress(c.address); setConsigneeState(c.state); setConsigneePin(c.pin); }}
                     data-testid="input-consignee-name"
                   />
                 </div>
@@ -303,10 +354,12 @@ export default function InvoiceEdit() {
               <CardContent className="space-y-4">
                 <div>
                   <Label htmlFor="buyerName">Name</Label>
-                  <Input
+                  <CustomerNameInput
                     id="buyerName"
+                    organization={invoice.organization}
                     value={buyerName}
-                    onChange={(e) => setBuyerName(e.target.value)}
+                    onValueChange={setBuyerName}
+                    onSelect={c => { setBuyerName(c.name); setBuyerAddress(c.address); setBuyerState(c.state); setBuyerPin(c.pin); }}
                     data-testid="input-buyer-name"
                   />
                 </div>
@@ -409,6 +462,21 @@ export default function InvoiceEdit() {
                     data-testid="input-mode-payment"
                   />
                 </div>
+                <div>
+                  <Label htmlFor="gstOption">GST</Label>
+                  <Select value={gstOption} onValueChange={(value) => {
+                    if (GST_OPTIONS.some(option => option.value === value)) setGstOption(value as InvoiceGstOption);
+                  }}>
+                    <SelectTrigger id="gstOption" data-testid="select-gst-option">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {GST_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -443,10 +511,12 @@ export default function InvoiceEdit() {
                     <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
                       <div className="md:col-span-2">
                         <Label htmlFor={`desc-${item.id}`}>Description *</Label>
-                        <Input
+                        <ProductDescriptionInput
                           id={`desc-${item.id}`}
+                          organization={invoice.organization}
                           value={item.description}
-                          onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                          onValueChange={value => updateItem(item.id, 'description', value)}
+                          onSelect={p => setItems(current => current.map(row => row.id === item.id ? { ...row, description: p.description, hsnSac: p.hsnSac, unit: p.unit, rate: p.rate } : row))}
                           required
                           data-testid={`input-item-description-${index}`}
                         />
@@ -465,10 +535,10 @@ export default function InvoiceEdit() {
                         <Input
                           id={`qty-${item.id}`}
                           type="number"
-                          min="0"
-                          step="0.01"
+                          min="0.001"
+                          step="0.001"
                           value={item.quantity}
-                          onChange={(e) => updateItem(item.id, 'quantity', Number(e.target.value))}
+                          onChange={(e) => updateItem(item.id, 'quantity', e.target.value === '' ? '' : Number(e.target.value))}
                           data-testid={`input-item-quantity-${index}`}
                         />
                       </div>
@@ -498,7 +568,7 @@ export default function InvoiceEdit() {
                       <span className="text-sm text-muted-foreground">Amount: </span>
                       <span className="font-semibold text-lg">
                         ₹
-                        {(item.quantity * item.rate).toLocaleString('en-IN', {
+                        {(Number(item.quantity) * item.rate).toLocaleString('en-IN', {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                         })}
@@ -508,15 +578,41 @@ export default function InvoiceEdit() {
                 ))}
               </div>
 
-              <div className="mt-6 pt-6 border-t border-border flex justify-between items-center">
-                <span className="text-lg font-serif font-semibold">Total Amount:</span>
-                <span className="text-3xl font-serif font-bold text-primary" data-testid="text-total-amount">
-                  ₹
-                  {totalAmount.toLocaleString('en-IN', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </span>
+              <div className="mt-6 space-y-2 border-t border-border pt-6">
+                {gstOption !== 'none' && (
+                  <>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Subtotal</span>
+                      <span>₹{gstBreakdown.subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                    {gstOption === 'split_18' ? (
+                      <>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">CGST (9%)</span>
+                          <span>₹{gstBreakdown.cgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">SGST (9%)</span>
+                          <span>₹{gstBreakdown.sgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">{gstOption === 'igst_18' ? 'IGST (18%)' : 'GST (18%)'}</span>
+                        <span>₹{(gstOption === 'igst_18' ? gstBreakdown.igst : gstBreakdown.flatGst).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </div>
+                    )}
+                  </>
+                )}
+                <div className="flex items-center justify-between border-t border-border pt-3">
+                  <span className="text-lg font-serif font-semibold">Total Amount:</span>
+                  <span className="text-3xl font-serif font-bold text-primary" data-testid="text-total-amount">
+                    ₹{totalAmount.toLocaleString('en-IN', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                </div>
               </div>
             </CardContent>
           </Card>

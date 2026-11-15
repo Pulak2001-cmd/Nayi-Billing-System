@@ -1,0 +1,7 @@
+- [Multer single-file part limit](multer-single-file-part-limit.md) — keep multipart `parts` above 1; Busboy rejected a valid one-file upload when the limit was exactly 1.
+- [Large PDF batch buffering](large-pdf-batch-buffering.md) — keep high-count imports disk-backed and admission-limited; memory buffering can exhaust the API process.
+- [API codegen and Zod compatibility](api-codegen-zod3-compat.md) — OpenAPI integer schemas can generate zod.int(), incompatible with this workspace's Zod 3 validator.
+- [Company asset responses](company-asset-responses.md) — serve small company images from downloaded buffers; direct GCS streams remained open until proxy timeout.
+- [Platform branding scope](platform-branding-scope.md) — the platform serves any company; keep platform identity separate from invoice issuer branding.
+- [Billing feature scope](billing-feature-scope.md) — no payment tracking; customer and product/service suggestions should come from previous invoices.
+- [Async select initialization](async-select-initialization.md) — Radix form selects can emit an empty change during async draft initialization; reject non-option values.

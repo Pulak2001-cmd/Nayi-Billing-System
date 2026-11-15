@@ -5,12 +5,250 @@
  * Nayi Haveli Billing API
  * OpenAPI spec version: 0.1.0
  */
+/**
+ * @minLength 1
+ * @maxLength 80
+ */
+export type InvoiceOrganization = string;
+
+export type InvoiceGstOption = typeof InvoiceGstOption[keyof typeof InvoiceGstOption];
+
+
+export const InvoiceGstOption = {
+  none: 'none',
+  split_18: 'split_18',
+  flat_18: 'flat_18',
+  igst_18: 'igst_18',
+} as const;
+
 export interface HealthStatus {
   status: string;
 }
 
+export type AuthUserRole = typeof AuthUserRole[keyof typeof AuthUserRole];
+
+
+export const AuthUserRole = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  role: AuthUserRole;
+  companyKeys: string[];
+}
+
+export type AdminUserRole = typeof AdminUserRole[keyof typeof AdminUserRole];
+
+
+export const AdminUserRole = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export type LogoBackground = typeof LogoBackground[keyof typeof LogoBackground];
+
+
+export const LogoBackground = {
+  dark: 'dark',
+  light: 'light',
+} as const;
+
+export interface Company {
+  key: string;
+  name: string;
+  address: string;
+  state: string;
+  gstin: string;
+  accountNumber: string;
+  ifscCode: string;
+  bankName: string;
+  invoicePrefix: string;
+  /** @nullable */
+  logoPath: string | null;
+  logoBackground: LogoBackground;
+  /** @nullable */
+  signaturePath: string | null;
+  /** @nullable */
+  logoUrl: string | null;
+  /** @nullable */
+  signatureUrl: string | null;
+  businessType: string;
+  tagline: string;
+  primaryColor: string;
+  accentColor: string;
+  createdAt: string;
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  role: AdminUserRole;
+  companyKeys: string[];
+  companies: Company[];
+  createdAt: string;
+}
+
+export interface LoginInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  username: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  password: string;
+}
+
+export interface CreateUserInput {
+  /**
+     * @minLength 3
+     * @maxLength 80
+     * @pattern ^[A-Za-z0-9._-]+$
+     */
+  username: string;
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  password: string;
+  companyKeys: string[];
+}
+
+export interface ChangePasswordInput {
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  password: string;
+}
+
+export interface UpdateUserCompanyAccessInput {
+  companyKeys: string[];
+}
+
+export interface AuthMessage {
+  message: string;
+}
+
 export interface ErrorResponse {
   error: string;
+}
+
+export interface CompanyBrandingInput {
+  logoBackground: LogoBackground;
+}
+
+export interface CompanyInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  address: string;
+  /**
+     * @minLength 3
+     * @maxLength 30
+     */
+  gstin: string;
+  /**
+     * @minLength 3
+     * @maxLength 50
+     */
+  accountNumber: string;
+  /**
+     * @minLength 4
+     * @maxLength 20
+     */
+  ifscCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  bankName: string;
+  /**
+     * @minLength 1
+     * @maxLength 12
+     */
+  invoicePrefix: string;
+  logoPath: string;
+  logoBackground?: LogoBackground;
+  signaturePath: string;
+}
+
+export interface CompanyUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  address: string;
+  /**
+     * @minLength 3
+     * @maxLength 30
+     */
+  gstin: string;
+  /**
+     * @minLength 3
+     * @maxLength 50
+     */
+  accountNumber: string;
+  /**
+     * @minLength 4
+     * @maxLength 20
+     */
+  ifscCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  bankName: string;
+  /**
+     * @minLength 1
+     * @maxLength 12
+     */
+  invoicePrefix: string;
+  /** @pattern ^/objects/company-assets/[a-f0-9-]+$ */
+  logoPath?: string;
+  /** @pattern ^/objects/company-assets/[a-f0-9-]+$ */
+  signaturePath?: string;
+  logoBackground?: LogoBackground;
+}
+
+export type RequestUploadUrlInputContentType = typeof RequestUploadUrlInputContentType[keyof typeof RequestUploadUrlInputContentType];
+
+
+export const RequestUploadUrlInputContentType = {
+  'image/png': 'image/png',
+  'image/jpeg': 'image/jpeg',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface RequestUploadUrlInput {
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 5242880
+     */
+  size: number;
+  contentType: RequestUploadUrlInputContentType;
+}
+
+export interface UploadUrlTicket {
+  uploadURL: string;
+  objectPath: string;
 }
 
 export interface InvoiceItem {
@@ -34,8 +272,78 @@ export interface InvoiceItemInput {
   rate: number;
 }
 
+export interface OrderPdfImportInput {
+  /** A single order-copy PDF, up to 10 MB */
+  file: Blob;
+}
+
+export interface OrderPdfImportBatchInput {
+  /**
+     * Up to 50 order-copy PDFs, each up to 10 MB and 200 MB combined
+     * @minItems 1
+     * @maxItems 50
+     */
+  files: Blob[];
+}
+
+export interface OrderPdfImportItem {
+  description: string;
+  /** @nullable */
+  hsnSac: string | null;
+  /** @nullable */
+  quantity: number | null;
+  /** @nullable */
+  unit: string | null;
+  /** @nullable */
+  rate: number | null;
+}
+
+export interface OrderPdfImportResponse {
+  /** @nullable */
+  consigneeName: string | null;
+  /** @nullable */
+  consigneeAddress: string | null;
+  /** @nullable */
+  consigneeState: string | null;
+  /** @nullable */
+  consigneePin: string | null;
+  /** @nullable */
+  buyerName: string | null;
+  /** @nullable */
+  buyerAddress: string | null;
+  /** @nullable */
+  buyerState: string | null;
+  /** @nullable */
+  buyerPin: string | null;
+  /** @nullable */
+  buyerOrderNo: string | null;
+  /** @nullable */
+  buyerOrderDate: string | null;
+  /** @nullable */
+  purpose: string | null;
+  /** @nullable */
+  termsOfDelivery: string | null;
+  /** @nullable */
+  modeOfPayment: string | null;
+  items: OrderPdfImportItem[];
+  warnings: string[];
+}
+
+export interface OrderPdfImportBatchResult {
+  fileName: string;
+  data: OrderPdfImportResponse | null;
+  /** @nullable */
+  error: string | null;
+}
+
+export interface OrderPdfImportBatchResponse {
+  results: OrderPdfImportBatchResult[];
+}
+
 export interface Invoice {
   id: number;
+  organization: InvoiceOrganization;
+  company: Company;
   invoiceNumber: string;
   dated: string;
   /** @nullable */
@@ -64,6 +372,7 @@ export interface Invoice {
   termsOfDelivery: string | null;
   /** @nullable */
   modeOfPayment: string | null;
+  gstOption: InvoiceGstOption;
   totalAmount: number;
   amountInWords: string;
   createdAt: string;
@@ -71,6 +380,7 @@ export interface Invoice {
 }
 
 export interface InvoiceInput {
+  organization: InvoiceOrganization;
   invoiceNumber: string;
   dated: string;
   /** @nullable */
@@ -99,10 +409,12 @@ export interface InvoiceInput {
   termsOfDelivery?: string | null;
   /** @nullable */
   modeOfPayment?: string | null;
+  gstOption: InvoiceGstOption;
   items: InvoiceItemInput[];
 }
 
 export interface InvoiceUpdate {
+  organization?: InvoiceOrganization;
   invoiceNumber?: string;
   dated?: string;
   /** @nullable */
@@ -131,11 +443,32 @@ export interface InvoiceUpdate {
   termsOfDelivery?: string | null;
   /** @nullable */
   modeOfPayment?: string | null;
+  gstOption?: InvoiceGstOption;
   items?: InvoiceItemInput[];
 }
 
 export interface NextInvoiceNumber {
   invoiceNumber: string;
+}
+
+export interface MonthlyBilling {
+  /** IST calendar month in YYYY-MM format, includes current partial month */
+  month: string;
+  invoiceCount: number;
+  billedAmount: number;
+}
+
+export interface CompanyBillingSummary {
+  key: string;
+  name: string;
+  invoiceCount: number;
+  billedAmount: number;
+}
+
+export interface CustomerBillingSummary {
+  name: string;
+  invoiceCount: number;
+  billedAmount: number;
 }
 
 export interface InvoiceStats {
@@ -144,5 +477,47 @@ export interface InvoiceStats {
   thisMonthInvoices: number;
   thisMonthRevenue: number;
   recentInvoices: Invoice[];
+  uniqueCustomers: number;
+  averageInvoiceValue: number;
+  previousMonthInvoices: number;
+  previousMonthRevenue: number;
+  monthlyBilling: MonthlyBilling[];
+  /** All accessible companies, independent of the selected company filter */
+  companySummaries: CompanyBillingSummary[];
+  topCustomers: CustomerBillingSummary[];
 }
+
+export interface DirectoryCustomer {
+  name: string;
+  address: string;
+  state: string;
+  pin: string;
+}
+
+export interface DirectoryItem {
+  description: string;
+  hsnSac: string;
+  unit: string;
+  rate: number;
+}
+
+export interface InvoiceDirectory {
+  customers: DirectoryCustomer[];
+  items: DirectoryItem[];
+}
+
+export type GetNextInvoiceNumberParams = {
+organization?: InvoiceOrganization;
+};
+
+export type GetInvoiceStatsParams = {
+organization?: string;
+};
+
+export type GetInvoiceDirectoryParams = {
+/**
+ * @minLength 1
+ */
+organization: string;
+};
 

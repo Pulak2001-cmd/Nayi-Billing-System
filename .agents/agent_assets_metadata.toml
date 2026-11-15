@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "cVxuLKo-1ciTHQMp2gBql"
+uri = "file://artifacts/billing-app/public/billnest-logo.svg"
+type = "image"
+title = "BillNest logo"
+description = "Emerald, ivory, and gold vector logo for the multi-company invoicing platform."
+logical_id = "5ab6f424-6cbe-4003-b322-e872c9b6ac32"
+content_hash = "sha256:f98bcb46a6bf6a148c08ee72b2a5e93d1d68dd101172e2ffc86f57a06dbfe2af"
+size = 1714
+mtime_ms = 1792764814851
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:1389440f-d062-41dc-beba-09dfa2d869cd/5ab6f424-6cbe-4003-b322-e872c9b6ac32/acd5254a-3757-4364-891d-1162df82527a"
+storage_version_token = "1792764958652313"
+content_type = "image/svg+xml"

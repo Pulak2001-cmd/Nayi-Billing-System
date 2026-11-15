@@ -5,9 +5,12 @@
  * Nayi Haveli Billing API
  * OpenAPI spec version: 0.1.0
  */
+import type { InvoiceGstOption } from './invoiceGstOption';
 import type { InvoiceItemInput } from './invoiceItemInput';
+import type { InvoiceOrganization } from './invoiceOrganization';
 
 export interface InvoiceUpdate {
+  organization?: InvoiceOrganization;
   invoiceNumber?: string;
   dated?: string;
   /** @nullable */
@@ -36,5 +39,6 @@ export interface InvoiceUpdate {
   termsOfDelivery?: string | null;
   /** @nullable */
   modeOfPayment?: string | null;
+  gstOption?: InvoiceGstOption;
   items?: InvoiceItemInput[];
 }

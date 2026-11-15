@@ -18,10 +18,256 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary Log in with a username and password
+ */
+export const loginBodyUsernameMax = 80;
+
+export const loginBodyPasswordMax = 128;
+
+
+
+export const LoginBody = zod.object({
+  "username": zod.string().min(1).max(loginBodyUsernameMax),
+  "password": zod.string().min(1).max(loginBodyPasswordMax)
+})
+
+export const LoginResponse = zod.object({
+  "id": zod.number(),
+  "username": zod.string(),
+  "role": zod.enum(['admin', 'user']),
+  "companyKeys": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Get the current session user
+ */
+export const GetCurrentUserResponse = zod.object({
+  "id": zod.number(),
+  "username": zod.string(),
+  "role": zod.enum(['admin', 'user']),
+  "companyKeys": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Log out the current session
+ */
+export const LogoutResponse = zod.object({
+  "message": zod.string()
+})
+
+
+/**
+ * @summary List users and their company access
+ */
+export const ListAdminUsersResponseItem = zod.object({
+  "id": zod.number(),
+  "username": zod.string(),
+  "role": zod.enum(['admin', 'user']),
+  "companyKeys": zod.array(zod.string()),
+  "companies": zod.array(zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+})),
+  "createdAt": zod.string()
+})
+export const ListAdminUsersResponse = zod.array(ListAdminUsersResponseItem)
+
+
+/**
+ * @summary Create a user with selected company access
+ */
+export const createUserBodyUsernameMin = 3;
+export const createUserBodyUsernameMax = 80;
+
+
+export const createUserBodyUsernameRegExp = new RegExp('^[A-Za-z0-9._-]+$');
+export const createUserBodyPasswordMin = 8;
+export const createUserBodyPasswordMax = 128;
+
+
+
+export const CreateUserBody = zod.object({
+  "username": zod.string().min(createUserBodyUsernameMin).max(createUserBodyUsernameMax).regex(createUserBodyUsernameRegExp),
+  "password": zod.string().min(createUserBodyPasswordMin).max(createUserBodyPasswordMax),
+  "companyKeys": zod.array(zod.string())
+})
+
+export const CreateUserResponse = zod.object({
+  "id": zod.number(),
+  "username": zod.string(),
+  "role": zod.enum(['admin', 'user']),
+  "companyKeys": zod.array(zod.string()),
+  "companies": zod.array(zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Change a user's password
+ */
+export const ChangeUserPasswordParams = zod.object({
+  "userId": zod.coerce.number()
+})
+
+export const changeUserPasswordBodyPasswordMin = 8;
+export const changeUserPasswordBodyPasswordMax = 128;
+
+
+
+export const ChangeUserPasswordBody = zod.object({
+  "password": zod.string().min(changeUserPasswordBodyPasswordMin).max(changeUserPasswordBodyPasswordMax)
+})
+
+export const ChangeUserPasswordResponse = zod.object({
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Update a user's company access
+ */
+export const UpdateUserCompanyAccessParams = zod.object({
+  "userId": zod.coerce.number()
+})
+
+export const UpdateUserCompanyAccessBody = zod.object({
+  "companyKeys": zod.array(zod.string())
+})
+
+export const UpdateUserCompanyAccessResponse = zod.object({
+  "id": zod.number(),
+  "username": zod.string(),
+  "role": zod.enum(['admin', 'user']),
+  "companyKeys": zod.array(zod.string()),
+  "companies": zod.array(zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Update company logo background
+ */
+export const UpdateCompanyBrandingParams = zod.object({
+  "companyKey": zod.coerce.string()
+})
+
+export const UpdateCompanyBrandingBody = zod.object({
+  "logoBackground": zod.enum(['dark', 'light'])
+})
+
+export const UpdateCompanyBrandingResponse = zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+})
+
+
+/**
  * @summary List all invoices
  */
+export const listInvoicesResponseOrganizationMax = 80;
+
+
+
 export const ListInvoicesResponseItem = zod.object({
   "id": zod.number(),
+  "organization": zod.string().min(1).max(listInvoicesResponseOrganizationMax),
+  "company": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+}),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -37,6 +283,7 @@ export const ListInvoicesResponseItem = zod.object({
   "purpose": zod.string().nullable(),
   "termsOfDelivery": zod.string().nullable(),
   "modeOfPayment": zod.string().nullable(),
+  "gstOption": zod.enum(['none', 'split_18', 'flat_18', 'igst_18']),
   "totalAmount": zod.number(),
   "amountInWords": zod.string(),
   "createdAt": zod.string(),
@@ -57,7 +304,12 @@ export const ListInvoicesResponse = zod.array(ListInvoicesResponseItem)
 /**
  * @summary Create a new invoice
  */
+export const createInvoiceBodyOrganizationMax = 80;
+
+
+
 export const CreateInvoiceBody = zod.object({
+  "organization": zod.string().min(1).max(createInvoiceBodyOrganizationMax),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullish(),
@@ -73,6 +325,7 @@ export const CreateInvoiceBody = zod.object({
   "purpose": zod.string().nullish(),
   "termsOfDelivery": zod.string().nullish(),
   "modeOfPayment": zod.string().nullish(),
+  "gstOption": zod.enum(['none', 'split_18', 'flat_18', 'igst_18']),
   "items": zod.array(zod.object({
   "description": zod.string(),
   "hsnSac": zod.string().nullish(),
@@ -82,8 +335,34 @@ export const CreateInvoiceBody = zod.object({
 }))
 })
 
+export const createInvoiceResponseOrganizationMax = 80;
+
+
+
 export const CreateInvoiceResponse = zod.object({
   "id": zod.number(),
+  "organization": zod.string().min(1).max(createInvoiceResponseOrganizationMax),
+  "company": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+}),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -99,6 +378,7 @@ export const CreateInvoiceResponse = zod.object({
   "purpose": zod.string().nullable(),
   "termsOfDelivery": zod.string().nullable(),
   "modeOfPayment": zod.string().nullable(),
+  "gstOption": zod.enum(['none', 'split_18', 'flat_18', 'igst_18']),
   "totalAmount": zod.number(),
   "amountInWords": zod.string(),
   "createdAt": zod.string(),
@@ -116,8 +396,264 @@ export const CreateInvoiceResponse = zod.object({
 
 
 /**
+ * @summary List issuing companies
+ */
+export const ListCompaniesResponseItem = zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+})
+export const ListCompaniesResponse = zod.array(ListCompaniesResponseItem)
+
+
+/**
+ * @summary Add an issuing company
+ */
+export const createCompanyBodyNameMin = 2;
+export const createCompanyBodyNameMax = 120;
+
+export const createCompanyBodyAddressMin = 3;
+export const createCompanyBodyAddressMax = 500;
+
+export const createCompanyBodyGstinMin = 3;
+export const createCompanyBodyGstinMax = 30;
+
+export const createCompanyBodyAccountNumberMin = 3;
+export const createCompanyBodyAccountNumberMax = 50;
+
+export const createCompanyBodyIfscCodeMin = 4;
+export const createCompanyBodyIfscCodeMax = 20;
+
+export const createCompanyBodyBankNameMin = 2;
+export const createCompanyBodyBankNameMax = 120;
+
+export const createCompanyBodyInvoicePrefixMax = 12;
+
+
+
+export const CreateCompanyBody = zod.object({
+  "name": zod.string().min(createCompanyBodyNameMin).max(createCompanyBodyNameMax),
+  "address": zod.string().min(createCompanyBodyAddressMin).max(createCompanyBodyAddressMax),
+  "gstin": zod.string().min(createCompanyBodyGstinMin).max(createCompanyBodyGstinMax),
+  "accountNumber": zod.string().min(createCompanyBodyAccountNumberMin).max(createCompanyBodyAccountNumberMax),
+  "ifscCode": zod.string().min(createCompanyBodyIfscCodeMin).max(createCompanyBodyIfscCodeMax),
+  "bankName": zod.string().min(createCompanyBodyBankNameMin).max(createCompanyBodyBankNameMax),
+  "invoicePrefix": zod.string().min(1).max(createCompanyBodyInvoicePrefixMax),
+  "logoPath": zod.string(),
+  "logoBackground": zod.enum(['dark', 'light']).optional(),
+  "signaturePath": zod.string()
+})
+
+export const CreateCompanyResponse = zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Edit an issuing company without changing its key or existing invoice numbers
+ */
+export const UpdateCompanyParams = zod.object({
+  "companyKey": zod.coerce.string()
+})
+
+export const updateCompanyBodyNameMin = 2;
+export const updateCompanyBodyNameMax = 120;
+
+export const updateCompanyBodyAddressMin = 3;
+export const updateCompanyBodyAddressMax = 500;
+
+export const updateCompanyBodyGstinMin = 3;
+export const updateCompanyBodyGstinMax = 30;
+
+export const updateCompanyBodyAccountNumberMin = 3;
+export const updateCompanyBodyAccountNumberMax = 50;
+
+export const updateCompanyBodyIfscCodeMin = 4;
+export const updateCompanyBodyIfscCodeMax = 20;
+
+export const updateCompanyBodyBankNameMin = 2;
+export const updateCompanyBodyBankNameMax = 120;
+
+export const updateCompanyBodyInvoicePrefixMax = 12;
+
+export const updateCompanyBodyLogoPathRegExp = new RegExp('^/objects/company-assets/[a-f0-9-]+$');
+export const updateCompanyBodySignaturePathRegExp = new RegExp('^/objects/company-assets/[a-f0-9-]+$');
+
+
+export const UpdateCompanyBody = zod.object({
+  "name": zod.string().min(updateCompanyBodyNameMin).max(updateCompanyBodyNameMax),
+  "address": zod.string().min(updateCompanyBodyAddressMin).max(updateCompanyBodyAddressMax),
+  "gstin": zod.string().min(updateCompanyBodyGstinMin).max(updateCompanyBodyGstinMax),
+  "accountNumber": zod.string().min(updateCompanyBodyAccountNumberMin).max(updateCompanyBodyAccountNumberMax),
+  "ifscCode": zod.string().min(updateCompanyBodyIfscCodeMin).max(updateCompanyBodyIfscCodeMax),
+  "bankName": zod.string().min(updateCompanyBodyBankNameMin).max(updateCompanyBodyBankNameMax),
+  "invoicePrefix": zod.string().min(1).max(updateCompanyBodyInvoicePrefixMax),
+  "logoPath": zod.string().regex(updateCompanyBodyLogoPathRegExp).optional(),
+  "signaturePath": zod.string().regex(updateCompanyBodySignaturePathRegExp).optional(),
+  "logoBackground": zod.enum(['dark', 'light']).optional()
+})
+
+export const UpdateCompanyResponse = zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Request a short-lived company image upload URL
+ */
+export const requestUploadUrlBodySizeMax = 5242880;
+
+
+
+export const RequestUploadUrlBody = zod.object({
+  "name": zod.string(),
+  "size": zod.number().min(1).max(requestUploadUrlBodySizeMax),
+  "contentType": zod.enum(['image/png', 'image/jpeg', 'image/webp'])
+})
+
+export const RequestUploadUrlResponse = zod.object({
+  "uploadURL": zod.string(),
+  "objectPath": zod.string()
+})
+
+
+/**
+ * @summary Extract invoice data from an order PDF
+ */
+export const ImportOrderFromPdfBody = zod.object({
+  "file": zod.instanceof(File).describe('A single order-copy PDF, up to 10 MB')
+})
+
+export const ImportOrderFromPdfResponse = zod.object({
+  "consigneeName": zod.string().nullable(),
+  "consigneeAddress": zod.string().nullable(),
+  "consigneeState": zod.string().nullable(),
+  "consigneePin": zod.string().nullable(),
+  "buyerName": zod.string().nullable(),
+  "buyerAddress": zod.string().nullable(),
+  "buyerState": zod.string().nullable(),
+  "buyerPin": zod.string().nullable(),
+  "buyerOrderNo": zod.string().nullable(),
+  "buyerOrderDate": zod.string().nullable(),
+  "purpose": zod.string().nullable(),
+  "termsOfDelivery": zod.string().nullable(),
+  "modeOfPayment": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "description": zod.string(),
+  "hsnSac": zod.string().nullable(),
+  "quantity": zod.number().nullable(),
+  "unit": zod.string().nullable(),
+  "rate": zod.number().nullable()
+})),
+  "warnings": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Extract invoice data from multiple order PDFs
+ */
+export const importOrdersFromPdfsBodyFilesMax = 50;
+
+
+
+export const ImportOrdersFromPdfsBody = zod.object({
+  "files": zod.array(zod.instanceof(File)).min(1).max(importOrdersFromPdfsBodyFilesMax).describe('Up to 50 order-copy PDFs, each up to 10 MB and 200 MB combined')
+})
+
+export const ImportOrdersFromPdfsResponse = zod.object({
+  "results": zod.array(zod.object({
+  "fileName": zod.string(),
+  "data": zod.union([zod.object({
+  "consigneeName": zod.string().nullable(),
+  "consigneeAddress": zod.string().nullable(),
+  "consigneeState": zod.string().nullable(),
+  "consigneePin": zod.string().nullable(),
+  "buyerName": zod.string().nullable(),
+  "buyerAddress": zod.string().nullable(),
+  "buyerState": zod.string().nullable(),
+  "buyerPin": zod.string().nullable(),
+  "buyerOrderNo": zod.string().nullable(),
+  "buyerOrderDate": zod.string().nullable(),
+  "purpose": zod.string().nullable(),
+  "termsOfDelivery": zod.string().nullable(),
+  "modeOfPayment": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "description": zod.string(),
+  "hsnSac": zod.string().nullable(),
+  "quantity": zod.number().nullable(),
+  "unit": zod.string().nullable(),
+  "rate": zod.number().nullable()
+})),
+  "warnings": zod.array(zod.string())
+}),zod.null()]),
+  "error": zod.string().nullable()
+}))
+})
+
+
+/**
  * @summary Get the next auto-incremented invoice number
  */
+export const getNextInvoiceNumberQueryOrganizationMax = 80;
+
+
+
+export const GetNextInvoiceNumberQueryParams = zod.object({
+  "organization": zod.coerce.string().min(1).max(getNextInvoiceNumberQueryOrganizationMax).optional()
+})
+
 export const GetNextInvoiceNumberResponse = zod.object({
   "invoiceNumber": zod.string()
 })
@@ -126,6 +662,14 @@ export const GetNextInvoiceNumberResponse = zod.object({
 /**
  * @summary Get invoice statistics
  */
+export const GetInvoiceStatsQueryParams = zod.object({
+  "organization": zod.coerce.string().optional()
+})
+
+export const getInvoiceStatsResponseRecentInvoicesItemOrganizationMax = 80;
+
+
+
 export const GetInvoiceStatsResponse = zod.object({
   "totalInvoices": zod.number(),
   "totalRevenue": zod.number(),
@@ -133,6 +677,28 @@ export const GetInvoiceStatsResponse = zod.object({
   "thisMonthRevenue": zod.number(),
   "recentInvoices": zod.array(zod.object({
   "id": zod.number(),
+  "organization": zod.string().min(1).max(getInvoiceStatsResponseRecentInvoicesItemOrganizationMax),
+  "company": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+}),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -148,6 +714,7 @@ export const GetInvoiceStatsResponse = zod.object({
   "purpose": zod.string().nullable(),
   "termsOfDelivery": zod.string().nullable(),
   "modeOfPayment": zod.string().nullable(),
+  "gstOption": zod.enum(['none', 'split_18', 'flat_18', 'igst_18']),
   "totalAmount": zod.number(),
   "amountInWords": zod.string(),
   "createdAt": zod.string(),
@@ -161,6 +728,52 @@ export const GetInvoiceStatsResponse = zod.object({
   "rate": zod.number(),
   "amount": zod.number()
 }))
+})),
+  "uniqueCustomers": zod.number(),
+  "averageInvoiceValue": zod.number(),
+  "previousMonthInvoices": zod.number(),
+  "previousMonthRevenue": zod.number(),
+  "monthlyBilling": zod.array(zod.object({
+  "month": zod.string().describe('IST calendar month in YYYY-MM format, includes current partial month'),
+  "invoiceCount": zod.number(),
+  "billedAmount": zod.number()
+})),
+  "companySummaries": zod.array(zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "invoiceCount": zod.number(),
+  "billedAmount": zod.number()
+})).describe('All accessible companies, independent of the selected company filter'),
+  "topCustomers": zod.array(zod.object({
+  "name": zod.string(),
+  "invoiceCount": zod.number(),
+  "billedAmount": zod.number()
+}))
+})
+
+
+/**
+ * @summary Customer and item directory from company invoice history
+ */
+
+
+
+export const GetInvoiceDirectoryQueryParams = zod.object({
+  "organization": zod.coerce.string().min(1)
+})
+
+export const GetInvoiceDirectoryResponse = zod.object({
+  "customers": zod.array(zod.object({
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "pin": zod.string()
+})),
+  "items": zod.array(zod.object({
+  "description": zod.string(),
+  "hsnSac": zod.string(),
+  "unit": zod.string(),
+  "rate": zod.number()
 }))
 })
 
@@ -172,8 +785,34 @@ export const GetInvoiceParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const getInvoiceResponseOrganizationMax = 80;
+
+
+
 export const GetInvoiceResponse = zod.object({
   "id": zod.number(),
+  "organization": zod.string().min(1).max(getInvoiceResponseOrganizationMax),
+  "company": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+}),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -189,6 +828,7 @@ export const GetInvoiceResponse = zod.object({
   "purpose": zod.string().nullable(),
   "termsOfDelivery": zod.string().nullable(),
   "modeOfPayment": zod.string().nullable(),
+  "gstOption": zod.enum(['none', 'split_18', 'flat_18', 'igst_18']),
   "totalAmount": zod.number(),
   "amountInWords": zod.string(),
   "createdAt": zod.string(),
@@ -212,7 +852,12 @@ export const UpdateInvoiceParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const updateInvoiceBodyOrganizationMax = 80;
+
+
+
 export const UpdateInvoiceBody = zod.object({
+  "organization": zod.string().min(1).max(updateInvoiceBodyOrganizationMax).optional(),
   "invoiceNumber": zod.string().optional(),
   "dated": zod.string().optional(),
   "consigneeName": zod.string().nullish(),
@@ -228,6 +873,7 @@ export const UpdateInvoiceBody = zod.object({
   "purpose": zod.string().nullish(),
   "termsOfDelivery": zod.string().nullish(),
   "modeOfPayment": zod.string().nullish(),
+  "gstOption": zod.enum(['none', 'split_18', 'flat_18', 'igst_18']).optional(),
   "items": zod.array(zod.object({
   "description": zod.string(),
   "hsnSac": zod.string().nullish(),
@@ -237,8 +883,34 @@ export const UpdateInvoiceBody = zod.object({
 })).optional()
 })
 
+export const updateInvoiceResponseOrganizationMax = 80;
+
+
+
 export const UpdateInvoiceResponse = zod.object({
   "id": zod.number(),
+  "organization": zod.string().min(1).max(updateInvoiceResponseOrganizationMax),
+  "company": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "state": zod.string(),
+  "gstin": zod.string(),
+  "accountNumber": zod.string(),
+  "ifscCode": zod.string(),
+  "bankName": zod.string(),
+  "invoicePrefix": zod.string(),
+  "logoPath": zod.string().nullable(),
+  "logoBackground": zod.enum(['dark', 'light']),
+  "signaturePath": zod.string().nullable(),
+  "logoUrl": zod.string().nullable(),
+  "signatureUrl": zod.string().nullable(),
+  "businessType": zod.string(),
+  "tagline": zod.string(),
+  "primaryColor": zod.string(),
+  "accentColor": zod.string(),
+  "createdAt": zod.string()
+}),
   "invoiceNumber": zod.string(),
   "dated": zod.string(),
   "consigneeName": zod.string().nullable(),
@@ -254,6 +926,7 @@ export const UpdateInvoiceResponse = zod.object({
   "purpose": zod.string().nullable(),
   "termsOfDelivery": zod.string().nullable(),
   "modeOfPayment": zod.string().nullable(),
+  "gstOption": zod.enum(['none', 'split_18', 'flat_18', 'igst_18']),
   "totalAmount": zod.number(),
   "amountInWords": zod.string(),
   "createdAt": zod.string(),

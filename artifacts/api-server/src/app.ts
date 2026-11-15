@@ -1,6 +1,7 @@
 import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
+import cookieParser from "cookie-parser";
 import router from "./routes";
 import { logger } from "./lib/logger";
 
@@ -26,14 +27,9 @@ app.use(
   }),
 );
 app.use(cors());
+app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-// Default platform probes may target the process root rather than the
-// artifact-specific /api/healthz route. Keep this independent of database work.
-app.get("/", (_req, res) => {
-  res.status(200).json({ status: "ok" });
-});
 
 app.use("/api", router);
 

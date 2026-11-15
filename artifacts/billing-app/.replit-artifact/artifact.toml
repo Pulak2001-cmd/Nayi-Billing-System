@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "Nayi Haveli Billing"
+title = "BillNest — Invoicing & Billing"
 version = "1.0.0"
 id = "artifacts/billing-app"
 router = "path"

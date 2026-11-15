@@ -5,7 +5,10 @@
  * Nayi Haveli Billing API
  * OpenAPI spec version: 0.1.0
  */
+import type { CompanyBillingSummary } from './companyBillingSummary';
+import type { CustomerBillingSummary } from './customerBillingSummary';
 import type { Invoice } from './invoice';
+import type { MonthlyBilling } from './monthlyBilling';
 
 export interface InvoiceStats {
   totalInvoices: number;
@@ -13,4 +16,12 @@ export interface InvoiceStats {
   thisMonthInvoices: number;
   thisMonthRevenue: number;
   recentInvoices: Invoice[];
+  uniqueCustomers: number;
+  averageInvoiceValue: number;
+  previousMonthInvoices: number;
+  previousMonthRevenue: number;
+  monthlyBilling: MonthlyBilling[];
+  /** All accessible companies, independent of the selected company filter */
+  companySummaries: CompanyBillingSummary[];
+  topCustomers: CustomerBillingSummary[];
 }

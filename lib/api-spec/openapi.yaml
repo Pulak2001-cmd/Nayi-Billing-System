@@ -12,6 +12,14 @@ tags:
     description: Health operations
   - name: invoices
     description: Invoice operations
+  - name: companies
+    description: Issuing company operations
+  - name: storage
+    description: Company asset storage operations
+  - name: auth
+    description: First-party username and password authentication
+  - name: admin
+    description: Administrator user and company access management
 paths:
   /healthz:
     get:
@@ -26,6 +34,212 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Log in with a username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: Get the current session user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Log out the current session
+      responses:
+        "200":
+          description: Session ended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMessage"
+
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [admin]
+      summary: List users and their company access
+      responses:
+        "200":
+          description: Users and assigned companies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+    post:
+      operationId: createUser
+      tags: [admin]
+      summary: Create a user with selected company access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserInput"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+        "400":
+          description: Invalid user data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Username already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/users/{userId}/password:
+    patch:
+      operationId: changeUserPassword
+      tags: [admin]
+      summary: Change a user's password
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordInput"
+      responses:
+        "200":
+          description: Password changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMessage"
+        "400":
+          description: Invalid password or user ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/users/{userId}/companies:
+    patch:
+      operationId: updateUserCompanyAccess
+      tags: [admin]
+      summary: Update a user's company access
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserCompanyAccessInput"
+      responses:
+        "200":
+          description: Company access updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+        "400":
+          description: Invalid user or company access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /companies/{companyKey}/branding:
+    patch:
+      operationId: updateCompanyBranding
+      tags: [companies]
+      summary: Update company logo background
+      parameters:
+        - name: companyKey
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyBrandingInput"
+      responses:
+        "200":
+          description: Updated company
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid branding
+        "403":
+          description: Company access required
+        "404":
+          description: Company not found
 
   /invoices:
     get:
@@ -64,12 +278,203 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Invoice number already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /companies:
+    get:
+      operationId: listCompanies
+      tags: [companies]
+      summary: List issuing companies
+      responses:
+        "200":
+          description: List of companies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Company"
+    post:
+      operationId: createCompany
+      tags: [companies]
+      summary: Add an issuing company
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyInput"
+      responses:
+        "201":
+          description: Company created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid company data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Company name or invoice prefix already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /companies/{companyKey}:
+    patch:
+      operationId: updateCompany
+      tags: [companies]
+      summary: Edit an issuing company without changing its key or existing invoice numbers
+      parameters:
+        - name: companyKey
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyUpdate"
+      responses:
+        "200":
+          description: Company updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "400":
+          description: Invalid company data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Company access required
+        "404":
+          description: Company not found
+        "409":
+          description: Company name or invoice prefix already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [storage]
+      summary: Request a short-lived company image upload URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestUploadUrlInput"
+      responses:
+        "200":
+          description: Upload URL created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlTicket"
+        "400":
+          description: Invalid file metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /invoices/import-order:
+    post:
+      operationId: importOrderFromPdf
+      tags: [invoices]
+      summary: Extract invoice data from an order PDF
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/OrderPdfImportInput"
+      responses:
+        "200":
+          description: Extracted order data for review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPdfImportResponse"
+        "400":
+          description: Invalid or unreadable PDF
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: The PDF could not be converted into invoice data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many PDF imports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /invoices/import-orders:
+    post:
+      operationId: importOrdersFromPdfs
+      tags: [invoices]
+      summary: Extract invoice data from multiple order PDFs
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/OrderPdfImportBatchInput"
+      responses:
+        "200":
+          description: Per-file extracted order data for review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPdfImportBatchResponse"
+        "400":
+          description: Invalid or unreadable PDF upload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many PDF imports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /invoices/next-number:
     get:
       operationId: getNextInvoiceNumber
       tags: [invoices]
       summary: Get the next auto-incremented invoice number
+      parameters:
+        - name: organization
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/InvoiceOrganization"
+            default: naye_haveli
       responses:
         "200":
           description: Next invoice number
@@ -83,6 +488,11 @@ paths:
       operationId: getInvoiceStats
       tags: [invoices]
       summary: Get invoice statistics
+      parameters:
+        - name: organization
+          in: query
+          schema:
+            type: string
       responses:
         "200":
           description: Invoice statistics
@@ -90,6 +500,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InvoiceStats"
+
+  /invoices/directory:
+    get:
+      operationId: getInvoiceDirectory
+      tags: [invoices]
+      summary: Customer and item directory from company invoice history
+      parameters:
+        - name: organization
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Deduplicated customers and items, latest details first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceDirectory"
+        "403":
+          description: Company access denied
 
   /invoices/{id}:
     get:
@@ -166,6 +598,19 @@ paths:
 
 components:
   schemas:
+    InvoiceOrganization:
+      type: string
+      minLength: 1
+      maxLength: 80
+
+    InvoiceGstOption:
+      type: string
+      enum:
+        - none
+        - split_18
+        - flat_18
+        - igst_18
+
     HealthStatus:
       type: object
       properties:
@@ -174,6 +619,120 @@ components:
       required:
         - status
 
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: number
+        username:
+          type: string
+        role:
+          type: string
+          enum: [admin, user]
+        companyKeys:
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - username
+        - role
+        - companyKeys
+
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: number
+        username:
+          type: string
+        role:
+          type: string
+          enum: [admin, user]
+        companyKeys:
+          type: array
+          items:
+            type: string
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Company"
+        createdAt:
+          type: string
+      required:
+        - id
+        - username
+        - role
+        - companyKeys
+        - companies
+        - createdAt
+
+    LoginInput:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 80
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - username
+        - password
+
+    CreateUserInput:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 80
+          pattern: "^[A-Za-z0-9._-]+$"
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        companyKeys:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+      required:
+        - username
+        - password
+        - companyKeys
+
+    ChangePasswordInput:
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+      required:
+        - password
+
+    UpdateUserCompanyAccessInput:
+      type: object
+      properties:
+        companyKeys:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+      required:
+        - companyKeys
+
+    AuthMessage:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+
     ErrorResponse:
       type: object
       properties:
@@ -181,6 +740,204 @@ components:
           type: string
       required:
         - error
+
+    LogoBackground:
+      type: string
+      enum: [dark, light]
+
+    CompanyBrandingInput:
+      type: object
+      properties:
+        logoBackground:
+          $ref: "#/components/schemas/LogoBackground"
+      required:
+        - logoBackground
+
+    Company:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        state:
+          type: string
+        gstin:
+          type: string
+        accountNumber:
+          type: string
+        ifscCode:
+          type: string
+        bankName:
+          type: string
+        invoicePrefix:
+          type: string
+        logoPath:
+          type: ["string", "null"]
+        logoBackground:
+          $ref: "#/components/schemas/LogoBackground"
+        signaturePath:
+          type: ["string", "null"]
+        logoUrl:
+          type: ["string", "null"]
+        signatureUrl:
+          type: ["string", "null"]
+        businessType:
+          type: string
+        tagline:
+          type: string
+        primaryColor:
+          type: string
+        accentColor:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - key
+        - name
+        - address
+        - state
+        - gstin
+        - accountNumber
+        - ifscCode
+        - bankName
+        - invoicePrefix
+        - logoPath
+        - logoBackground
+        - signaturePath
+        - logoUrl
+        - signatureUrl
+        - businessType
+        - tagline
+        - primaryColor
+        - accentColor
+        - createdAt
+
+    CompanyInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          minLength: 3
+          maxLength: 500
+        gstin:
+          type: string
+          minLength: 3
+          maxLength: 30
+        accountNumber:
+          type: string
+          minLength: 3
+          maxLength: 50
+        ifscCode:
+          type: string
+          minLength: 4
+          maxLength: 20
+        bankName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        invoicePrefix:
+          type: string
+          minLength: 1
+          maxLength: 12
+        logoPath:
+          type: string
+        logoBackground:
+          $ref: "#/components/schemas/LogoBackground"
+        signaturePath:
+          type: string
+      required:
+        - name
+        - address
+        - gstin
+        - accountNumber
+        - ifscCode
+        - bankName
+        - invoicePrefix
+        - logoPath
+        - signaturePath
+
+    CompanyUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          minLength: 3
+          maxLength: 500
+        gstin:
+          type: string
+          minLength: 3
+          maxLength: 30
+        accountNumber:
+          type: string
+          minLength: 3
+          maxLength: 50
+        ifscCode:
+          type: string
+          minLength: 4
+          maxLength: 20
+        bankName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        invoicePrefix:
+          type: string
+          minLength: 1
+          maxLength: 12
+        logoPath:
+          type: string
+          pattern: "^/objects/company-assets/[a-f0-9-]+$"
+        signaturePath:
+          type: string
+          pattern: "^/objects/company-assets/[a-f0-9-]+$"
+        logoBackground:
+          $ref: "#/components/schemas/LogoBackground"
+      required:
+        - name
+        - address
+        - gstin
+        - accountNumber
+        - ifscCode
+        - bankName
+        - invoicePrefix
+
+    RequestUploadUrlInput:
+      type: object
+      properties:
+        name:
+          type: string
+        size:
+          type: number
+          minimum: 1
+          maximum: 5242880
+        contentType:
+          type: string
+          enum: [image/png, image/jpeg, image/webp]
+      required:
+        - name
+        - size
+        - contentType
+
+    UploadUrlTicket:
+      type: object
+      properties:
+        uploadURL:
+          type: string
+        objectPath:
+          type: string
+      required:
+        - uploadURL
+        - objectPath
 
     InvoiceItem:
       type: object
@@ -230,11 +987,139 @@ components:
         - unit
         - rate
 
+    OrderPdfImportInput:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: A single order-copy PDF, up to 10 MB
+      required:
+        - file
+
+    OrderPdfImportBatchInput:
+      type: object
+      properties:
+        files:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            format: binary
+          description: Up to 50 order-copy PDFs, each up to 10 MB and 200 MB combined
+      required:
+        - files
+
+    OrderPdfImportItem:
+      type: object
+      properties:
+        description:
+          type: string
+        hsnSac:
+          type: ["string", "null"]
+        quantity:
+          type: ["number", "null"]
+        unit:
+          type: ["string", "null"]
+        rate:
+          type: ["number", "null"]
+      required:
+        - description
+        - hsnSac
+        - quantity
+        - unit
+        - rate
+
+    OrderPdfImportResponse:
+      type: object
+      properties:
+        consigneeName:
+          type: ["string", "null"]
+        consigneeAddress:
+          type: ["string", "null"]
+        consigneeState:
+          type: ["string", "null"]
+        consigneePin:
+          type: ["string", "null"]
+        buyerName:
+          type: ["string", "null"]
+        buyerAddress:
+          type: ["string", "null"]
+        buyerState:
+          type: ["string", "null"]
+        buyerPin:
+          type: ["string", "null"]
+        buyerOrderNo:
+          type: ["string", "null"]
+        buyerOrderDate:
+          type: ["string", "null"]
+        purpose:
+          type: ["string", "null"]
+        termsOfDelivery:
+          type: ["string", "null"]
+        modeOfPayment:
+          type: ["string", "null"]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderPdfImportItem"
+        warnings:
+          type: array
+          items:
+            type: string
+      required:
+        - consigneeName
+        - consigneeAddress
+        - consigneeState
+        - consigneePin
+        - buyerName
+        - buyerAddress
+        - buyerState
+        - buyerPin
+        - buyerOrderNo
+        - buyerOrderDate
+        - purpose
+        - termsOfDelivery
+        - modeOfPayment
+        - items
+        - warnings
+
+    OrderPdfImportBatchResult:
+      type: object
+      properties:
+        fileName:
+          type: string
+        data:
+          anyOf:
+            - $ref: "#/components/schemas/OrderPdfImportResponse"
+            - type: "null"
+        error:
+          type: ["string", "null"]
+      required:
+        - fileName
+        - data
+        - error
+
+    OrderPdfImportBatchResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderPdfImportBatchResult"
+      required:
+        - results
+
     Invoice:
       type: object
       properties:
         id:
           type: number
+        organization:
+          $ref: "#/components/schemas/InvoiceOrganization"
+        company:
+          $ref: "#/components/schemas/Company"
         invoiceNumber:
           type: string
         dated:
@@ -265,6 +1150,8 @@ components:
           type: ["string", "null"]
         modeOfPayment:
           type: ["string", "null"]
+        gstOption:
+          $ref: "#/components/schemas/InvoiceGstOption"
         totalAmount:
           type: number
         amountInWords:
@@ -277,6 +1164,8 @@ components:
             $ref: "#/components/schemas/InvoiceItem"
       required:
         - id
+        - organization
+        - company
         - invoiceNumber
         - dated
         - consigneeName
@@ -292,6 +1181,7 @@ components:
         - purpose
         - termsOfDelivery
         - modeOfPayment
+        - gstOption
         - totalAmount
         - amountInWords
         - createdAt
@@ -300,6 +1190,8 @@ components:
     InvoiceInput:
       type: object
       properties:
+        organization:
+          $ref: "#/components/schemas/InvoiceOrganization"
         invoiceNumber:
           type: string
         dated:
@@ -330,18 +1222,24 @@ components:
           type: ["string", "null"]
         modeOfPayment:
           type: ["string", "null"]
+        gstOption:
+          $ref: "#/components/schemas/InvoiceGstOption"
         items:
           type: array
           items:
             $ref: "#/components/schemas/InvoiceItemInput"
       required:
+        - organization
         - invoiceNumber
         - dated
+        - gstOption
         - items
 
     InvoiceUpdate:
       type: object
       properties:
+        organization:
+          $ref: "#/components/schemas/InvoiceOrganization"
         invoiceNumber:
           type: string
         dated:
@@ -372,6 +1270,8 @@ components:
           type: ["string", "null"]
         modeOfPayment:
           type: ["string", "null"]
+        gstOption:
+          $ref: "#/components/schemas/InvoiceGstOption"
         items:
           type: array
           items:
@@ -400,9 +1300,112 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Invoice"
+        uniqueCustomers:
+          type: number
+        averageInvoiceValue:
+          type: number
+        previousMonthInvoices:
+          type: number
+        previousMonthRevenue:
+          type: number
+        monthlyBilling:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthlyBilling"
+        companySummaries:
+          description: All accessible companies, independent of the selected company filter
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyBillingSummary"
+        topCustomers:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerBillingSummary"
       required:
         - totalInvoices
         - totalRevenue
         - thisMonthInvoices
         - thisMonthRevenue
         - recentInvoices
+        - uniqueCustomers
+        - averageInvoiceValue
+        - previousMonthInvoices
+        - previousMonthRevenue
+        - monthlyBilling
+        - companySummaries
+        - topCustomers
+
+    MonthlyBilling:
+      type: object
+      required: [month, invoiceCount, billedAmount]
+      properties:
+        month:
+          type: string
+          description: IST calendar month in YYYY-MM format, includes current partial month
+        invoiceCount:
+          type: number
+        billedAmount:
+          type: number
+
+    CompanyBillingSummary:
+      type: object
+      required: [key, name, invoiceCount, billedAmount]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        invoiceCount:
+          type: number
+        billedAmount:
+          type: number
+
+    CustomerBillingSummary:
+      type: object
+      required: [name, invoiceCount, billedAmount]
+      properties:
+        name:
+          type: string
+        invoiceCount:
+          type: number
+        billedAmount:
+          type: number
+
+    DirectoryCustomer:
+      type: object
+      required: [name, address, state, pin]
+      properties:
+        name:
+          type: string
+        address:
+          type: string
+        state:
+          type: string
+        pin:
+          type: string
+
+    DirectoryItem:
+      type: object
+      required: [description, hsnSac, unit, rate]
+      properties:
+        description:
+          type: string
+        hsnSac:
+          type: string
+        unit:
+          type: string
+        rate:
+          type: number
+
+    InvoiceDirectory:
+      type: object
+      required: [customers, items]
+      properties:
+        customers:
+          type: array
+          items:
+            $ref: "#/components/schemas/DirectoryCustomer"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DirectoryItem"
