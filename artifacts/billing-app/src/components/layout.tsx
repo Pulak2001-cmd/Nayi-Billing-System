@@ -41,7 +41,7 @@ export function Layout({ children }: LayoutProps) {
   }
 
   return (
-    <div className="fixed inset-0 flex h-dvh overflow-hidden bg-background print:static print:inset-auto print:block print:h-auto print:overflow-visible">
+    <div className="flex h-dvh overflow-hidden bg-background print:block print:h-auto print:overflow-visible">
       {/* ── DESKTOP SIDEBAR ── */}
       <aside className="hidden md:flex h-full w-64 overflow-y-auto bg-sidebar border-r border-sidebar-border flex-col flex-shrink-0 print:hidden">
         <div className="p-6 border-b border-sidebar-border">
