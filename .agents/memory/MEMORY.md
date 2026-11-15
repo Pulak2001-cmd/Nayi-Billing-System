@@ -5,3 +5,4 @@
 - [Platform branding scope](platform-branding-scope.md) — the platform serves any company; keep platform identity separate from invoice issuer branding.
 - [Billing feature scope](billing-feature-scope.md) — no payment tracking; customer and product/service suggestions should come from previous invoices.
 - [Async select initialization](async-select-initialization.md) — Radix form selects can emit an empty change during async draft initialization; reject non-option values.
+- [Checkpoint recovery verification](checkpoint-recovery-verification.md) — a rollback warning can leave restored files with the old API still running; verify files and runtime separately.
