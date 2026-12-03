@@ -1,3 +1,4 @@
+import { canAttachAsset } from "../lib/object-storage";
 import { Router, type IRouter } from "express";
 import { CreateCompanyBody, UpdateCompanyBody, UpdateCompanyBrandingBody } from "@workspace/api-zod";
 import { eq } from "drizzle-orm";
@@ -58,6 +59,10 @@ router.post("/companies", async (req, res): Promise<void> => {
 
   try {
     const creator = res.locals.authUser as AuthUser;
+    if (!(await canAttachAsset(logoPath, creator.id)) || !(await canAttachAsset(signaturePath, creator.id))) {
+      res.status(400).json({error:"Upload your own logo and signature first."}); return;
+    }
+
     const created = await db.transaction(async (tx) => {
       const [company] = await tx
         .insert(companiesTable)
@@ -114,6 +119,14 @@ router.patch("/companies/:companyKey", async (req, res): Promise<void> => {
     return;
   }
   try {
+    const current = await db.query.companiesTable.findFirst({where:eq(companiesTable.key,companyKey)});
+    if (!current) { res.sendStatus(404); return; }
+    for (const field of ["logoPath", "signaturePath"] as const) {
+      const path = parsed.data[field];
+      if (path !== undefined && path !== current[field] && (typeof path !== "string" || !(await canAttachAsset(path,user.id)))) {
+        res.status(400).json({error:"Upload your own image first."}); return;
+      }
+    }
     const [company] = await db.update(companiesTable)
       .set({
         ...parsed.data,
