@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import {
   getInvoice,
@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { Kbd } from '@/components/ui/kbd';
 import { InvoiceDocument } from '@/components/invoice-document';
 import { getInvoiceOrganization } from '@/lib/invoice-organizations';
 import { useAuth } from '@/lib/auth';
@@ -26,7 +27,9 @@ import { readInvoiceListView, saveInvoiceListView } from '@/lib/invoice-list-vie
 import type { InvoiceOrganization } from '@workspace/api-client-react';
 import {
   ArrowDownUp,
+  CalendarDays,
   CheckSquare,
+  Copy,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
@@ -34,11 +37,16 @@ import {
   ChevronUp,
   Columns3,
   Download,
+  Eye,
   FileText,
   Filter,
+  IndianRupee,
   Loader2,
+  MoreHorizontal,
+  Pencil,
   Plus,
   Printer,
+  Receipt,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -48,6 +56,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -154,6 +163,7 @@ export default function InvoicesList() {
       amountMax,
   );
   const hasActiveFilters = Boolean(searchQuery || hasAdvancedFilters);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const filteredInvoices = useMemo(() => {
     const query = searchQuery.toLowerCase();
@@ -382,18 +392,9 @@ export default function InvoicesList() {
     });
   };
 
-  const handlePrintSelected = async () => {
-    if (!invoices || selectedIds.size === 0) {
-      toast({
-        title: 'Select invoices to print',
-        description: 'Choose at least one invoice before printing.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    const selectedInvoices = invoices.filter((invoice) =>
-      selectedIds.has(invoice.id),
+  const printInvoicesByIds = async (ids: number[]) => {
+    const selectedInvoices = (invoices ?? []).filter((invoice) =>
+      ids.includes(invoice.id),
     );
     if (selectedInvoices.length === 0) {
       toast({
@@ -422,6 +423,8 @@ export default function InvoicesList() {
       });
     }
   };
+
+  const handlePrintSelected = () => printInvoicesByIds([...selectedIds]);
 
   useEffect(() => {
     if (printInvoices.length === 0) return;
@@ -489,6 +492,92 @@ export default function InvoicesList() {
     };
   }, [printInvoices]);
 
+  const kpis = useMemo(() => {
+    const list = filteredInvoices ?? [];
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+    const thisMonth = list.filter((invoice) => {
+      const date = parseInvoiceDate(invoice.dated);
+      return date !== null && date >= monthStart;
+    });
+    const total = list.reduce((sum, invoice) => sum + invoice.totalAmount, 0);
+    return {
+      count: list.length,
+      total,
+      average: list.length > 0 ? total / list.length : 0,
+      monthCount: thisMonth.length,
+      monthTotal: thisMonth.reduce((sum, invoice) => sum + invoice.totalAmount, 0),
+    };
+  }, [filteredInvoices]);
+
+  const applyDatePreset = (preset: 'month' | 'last30' | 'year') => {
+    const today = new Date();
+    const from =
+      preset === 'month'
+        ? new Date(today.getFullYear(), today.getMonth(), 1)
+        : preset === 'year'
+          ? new Date(today.getFullYear(), 0, 1)
+          : new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29);
+    const toInputDate = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    handleAdvancedFilterChange(() => {
+      setDateFrom(toInputDate(from));
+      setDateTo(toInputDate(today));
+    });
+  };
+
+  const filterChips: { key: string; label: string; onRemove: () => void }[] = [];
+  if (searchQuery) {
+    filterChips.push({
+      key: 'search',
+      label: `Search: “${searchQuery}”`,
+      onRemove: () => handleSearchChange(''),
+    });
+  }
+  if (organizationFilter !== 'all') {
+    const company = invoices?.find((invoice) => invoice.organization === organizationFilter)?.company;
+    filterChips.push({
+      key: 'organization',
+      label: getInvoiceOrganization(organizationFilter, company).name,
+      onRemove: () => handleAdvancedFilterChange(() => setOrganizationFilter('all')),
+    });
+  }
+  if (dateFrom || dateTo) {
+    filterChips.push({
+      key: 'date',
+      label: `${dateFrom || 'Any'} → ${dateTo || 'Any'}`,
+      onRemove: () =>
+        handleAdvancedFilterChange(() => {
+          setDateFrom('');
+          setDateTo('');
+        }),
+    });
+  }
+  if (amountMin || amountMax) {
+    filterChips.push({
+      key: 'amount',
+      label: `₹${amountMin || '0'} – ${amountMax ? `₹${amountMax}` : 'no max'}`,
+      onRemove: () =>
+        handleAdvancedFilterChange(() => {
+          setAmountMin('');
+          setAmountMax('');
+        }),
+    });
+  }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as Element | null;
+      if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   if (isLoading) {
     return (
       <Layout>
@@ -496,6 +585,11 @@ export default function InvoicesList() {
           <div className="flex items-center justify-between">
             <Skeleton className="h-8 w-36" />
             <Skeleton className="h-9 w-28" />
+          </div>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((item) => (
+              <Skeleton key={item} className="h-20 rounded-lg" />
+            ))}
           </div>
           <Skeleton className="h-10 w-full max-w-md" />
           <Skeleton className="h-64 md:h-96 rounded-lg" />
@@ -565,7 +659,53 @@ export default function InvoicesList() {
           </div>
         </div>
 
-         <div className="flex flex-col sm:flex-row gap-2">
+         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="invoice-summary">
+          {[
+            {
+              label: 'Invoices',
+              value: kpis.count.toLocaleString('en-IN'),
+              hint: hasActiveFilters ? 'Matching current filters' : 'All invoices',
+              icon: FileText,
+              tone: 'bg-primary/10 text-primary',
+            },
+            {
+              label: 'Total value',
+              value: formatCurrency(kpis.total),
+              hint: `Average ${formatCurrency(kpis.average)}`,
+              icon: IndianRupee,
+              tone: 'bg-accent/15 text-accent-foreground',
+            },
+            {
+              label: 'This month',
+              value: formatCurrency(kpis.monthTotal),
+              hint: `${kpis.monthCount} invoice${kpis.monthCount === 1 ? '' : 's'}`,
+              icon: CalendarDays,
+              tone: 'bg-chart-2/15 text-chart-2',
+            },
+            {
+              label: 'Selected',
+              value: formatCurrency(selectedTotal),
+              hint: selectedIds.size > 0 ? `${selectedIds.size} selected for print` : 'Use Select to Print',
+              icon: Receipt,
+              tone: 'bg-chart-3/15 text-chart-3',
+            },
+          ].map((stat) => (
+            <Card key={stat.label} className="border-card-border bg-card">
+              <CardContent className="flex items-start justify-between gap-3 p-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{stat.label}</p>
+                  <p className="mt-1 truncate text-lg font-semibold text-foreground md:text-2xl">{stat.value}</p>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{stat.hint}</p>
+                </div>
+                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${stat.tone}`}>
+                  <stat.icon className="h-4 w-4" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
            <div className="relative flex-1 max-w-md">
              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
              <Input
@@ -573,9 +713,13 @@ export default function InvoicesList() {
                placeholder="Search invoices..."
                value={searchQuery}
                onChange={(e) => handleSearchChange(e.target.value)}
-               className="pl-9 h-9"
+               ref={searchInputRef}
+               className="pl-9 pr-10 h-9"
                data-testid="input-search"
              />
+             {!searchQuery && (
+               <Kbd className="absolute right-3 top-1/2 -translate-y-1/2 hidden sm:inline-flex" aria-hidden="true">/</Kbd>
+             )}
            </div>
            <Button
              type="button"
@@ -598,6 +742,27 @@ export default function InvoicesList() {
              )}
            </Button>
         </div>
+
+         {filterChips.length > 0 && (
+           <div className="flex flex-wrap items-center gap-2" data-testid="active-filter-chips">
+             <span className="text-xs text-muted-foreground">Active filters:</span>
+             {filterChips.map((chip) => (
+               <button
+                 key={chip.key}
+                 type="button"
+                 onClick={chip.onRemove}
+                 aria-label={`Remove filter ${chip.label}`}
+                 className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+               >
+                 {chip.label}
+                 <X className="h-3 w-3" />
+               </button>
+             ))}
+             <Button type="button" variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground" onClick={clearFilters}>
+               Clear all
+             </Button>
+           </div>
+         )}
 
          {showAdvancedFilters && (
            <Card className="border-dashed border-card-border bg-card/70">
@@ -675,6 +840,24 @@ export default function InvoicesList() {
                        }
                        data-testid="input-filter-date-to"
                      />
+                   </div>
+                   <div className="flex flex-wrap gap-1.5 pt-1">
+                     {([
+                       ['month', 'This month'],
+                       ['last30', 'Last 30 days'],
+                       ['year', 'This year'],
+                     ] as const).map(([preset, label]) => (
+                       <Button
+                         key={preset}
+                         type="button"
+                         variant="outline"
+                         size="sm"
+                         className="h-7 px-2.5 text-xs"
+                         onClick={() => applyDatePreset(preset)}
+                       >
+                         {label}
+                       </Button>
+                     ))}
                    </div>
                  </div>
                  <div className="space-y-2">
@@ -942,8 +1125,10 @@ export default function InvoicesList() {
                             </Link>
                           </td>
                           {columnVisibility.company && (
-                            <td className="py-3 px-4 text-sm font-medium text-foreground">
-                              {getInvoiceOrganization(invoice.organization, invoice.company).name}
+                            <td className="py-3 px-4">
+                              <span className="inline-flex max-w-[180px] truncate rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                                {getInvoiceOrganization(invoice.organization, invoice.company).name}
+                              </span>
                             </td>
                           )}
                           {columnVisibility.date && (
@@ -960,15 +1145,51 @@ export default function InvoicesList() {
                             </td>
                           )}
                           <td className="py-3 px-4 text-center">
-                            <div className="flex justify-center gap-2">
-                            <Link href={`/invoices/${invoice.id}`}>
-                              <Button variant="outline" size="sm" data-testid={`button-view-${invoice.id}`}>
-                                View
-                              </Button>
-                            </Link>
-                            <Link href={`/invoices/new?duplicate=${invoice.id}`}>
-                              <Button variant="outline" size="sm" data-testid={`button-duplicate-${invoice.id}`}>Duplicate</Button>
-                            </Link>
+                            <div className="flex items-center justify-center gap-1">
+                              <Link href={`/invoices/${invoice.id}`}>
+                                <Button variant="outline" size="sm" data-testid={`button-view-${invoice.id}`}>
+                                  View
+                                </Button>
+                              </Link>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8"
+                                    aria-label={`More actions for invoice ${invoice.invoiceNumber}`}
+                                    data-testid={`button-actions-${invoice.id}`}
+                                  >
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem asChild>
+                                    <Link href={`/invoices/${invoice.id}`}>
+                                      <Eye className="mr-2 h-4 w-4" />
+                                      View details
+                                    </Link>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem asChild>
+                                    <Link href={`/invoices/${invoice.id}/edit`}>
+                                      <Pencil className="mr-2 h-4 w-4" />
+                                      Edit invoice
+                                    </Link>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem asChild>
+                                    <Link href={`/invoices/new?duplicate=${invoice.id}`} data-testid={`button-duplicate-${invoice.id}`}>
+                                      <Copy className="mr-2 h-4 w-4" />
+                                      Duplicate invoice
+                                    </Link>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onSelect={() => void printInvoicesByIds([invoice.id])}>
+                                    <Printer className="mr-2 h-4 w-4" />
+                                    Print invoice
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
                             </div>
                           </td>
                         </tr>
