@@ -21,10 +21,11 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Kbd } from '@/components/ui/kbd';
 import { InvoiceDocument } from '@/components/invoice-document';
-import { getInvoiceOrganization } from '@/lib/invoice-organizations';
+import { getInvoiceOrganization, type InvoiceIssuer } from '@/lib/invoice-organizations';
+import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { readInvoiceListView, saveInvoiceListView } from '@/lib/invoice-list-view';
-import type { InvoiceOrganization } from '@workspace/api-client-react';
+import type { Company, InvoiceOrganization } from '@workspace/api-client-react';
 import {
   ArrowDownUp,
   CalendarDays,
@@ -50,6 +51,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -124,6 +126,37 @@ function formatCreationTime(createdAt: string): string {
     minute: '2-digit',
     hour12: true,
   })} IST`;
+}
+
+function IssuerLogo({ issuer, className }: { issuer: InvoiceIssuer; className: string }) {
+  const onDark = issuer.logoBackground === 'dark';
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-black/10',
+        className,
+      )}
+      style={{ backgroundColor: onDark ? issuer.primary : '#ffffff' }}
+    >
+      <img src={issuer.logo} alt={issuer.logoAlt} className="h-full w-full object-contain p-1" loading="lazy" />
+    </span>
+  );
+}
+
+function IssuerBadge({
+  organization,
+  company,
+}: {
+  organization: InvoiceOrganization;
+  company: Company | null | undefined;
+}) {
+  const issuer = getInvoiceOrganization(organization, company);
+  return (
+    <span className="inline-flex max-w-full min-w-0 items-center gap-2">
+      <IssuerLogo issuer={issuer} className="h-7 w-7" />
+      <span className="truncate text-sm font-medium text-foreground">{issuer.name}</span>
+    </span>
+  );
 }
 
 export default function InvoicesList() {
@@ -578,6 +611,34 @@ export default function InvoicesList() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const issuerBreakdown = useMemo(() => {
+    const byOrganization = new Map<
+      InvoiceOrganization,
+      { count: number; total: number; company: Company }
+    >();
+    for (const invoice of invoices ?? []) {
+      const entry = byOrganization.get(invoice.organization) ?? {
+        count: 0,
+        total: 0,
+        company: invoice.company,
+      };
+      entry.count += 1;
+      entry.total += invoice.totalAmount;
+      byOrganization.set(invoice.organization, entry);
+    }
+    const grandTotal = Array.from(byOrganization.values()).reduce(
+      (sum, entry) => sum + entry.total,
+      0,
+    );
+    return Array.from(byOrganization, ([organization, entry]) => ({
+      organization,
+      issuer: getInvoiceOrganization(organization, entry.company),
+      count: entry.count,
+      total: entry.total,
+      share: grandTotal > 0 ? (entry.total / grandTotal) * 100 : 0,
+    }));
+  }, [invoices]);
+
   if (isLoading) {
     return (
       <Layout>
@@ -659,7 +720,72 @@ export default function InvoicesList() {
           </div>
         </div>
 
-         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="invoice-summary">
+         {issuerBreakdown.length > 0 && (
+          <section
+            className="rounded-2xl border border-card-border bg-gradient-to-br from-primary/10 via-card to-accent/10 p-4 shadow-sm md:p-5"
+            data-testid="issuer-strip"
+          >
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Sparkles className="h-4 w-4 text-primary" />
+                Issuers
+                <span className="text-xs font-normal text-muted-foreground">· click to filter</span>
+              </div>
+              {organizationFilter !== 'all' && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => handleAdvancedFilterChange(() => setOrganizationFilter('all'))}
+                >
+                  Show all
+                </Button>
+              )}
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {issuerBreakdown.map(({ organization, issuer, count, total, share }) => {
+                const active = organizationFilter === organization;
+                return (
+                  <button
+                    key={organization}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      handleAdvancedFilterChange(() =>
+                        setOrganizationFilter(active ? 'all' : organization),
+                      )
+                    }
+                    className={cn(
+                      'group flex items-center gap-3 rounded-xl border bg-card/80 p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      active ? 'border-primary ring-2 ring-primary/30' : 'border-card-border',
+                    )}
+                    data-testid={`issuer-${organization}`}
+                  >
+                    <IssuerLogo issuer={issuer} className="h-12 w-12" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">{issuer.name}</p>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {count} invoice{count === 1 ? '' : 's'} · {formatCurrency(total)}
+                      </p>
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all"
+                          style={{ width: `${share}%` }}
+                        />
+                      </div>
+                    </div>
+                    <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                      {share.toFixed(0)}%
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="invoice-summary">
           {[
             {
               label: 'Invoices',
@@ -957,7 +1083,7 @@ export default function InvoicesList() {
           <CardContent className="p-0 md:p-6 md:pt-0">
              {sortedInvoices.length === 0 ? (
               <div className="text-center py-10 px-4">
-                <FileText className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+                <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10"><FileText className="h-6 w-6 text-primary" /></span>
                 <p className="text-muted-foreground mb-3 text-sm">
                    {hasActiveFilters
                      ? 'No invoices match the current filters'
@@ -972,11 +1098,32 @@ export default function InvoicesList() {
             ) : (
               <>
                 <div className="md:hidden divide-y divide-border">
-                   {pageInvoices.map((invoice) => (
-                    selectionMode ? (
+                  {pageInvoices.map((invoice) => {
+                    const issuer = getInvoiceOrganization(invoice.organization, invoice.company);
+                    const body = (
+                      <>
+                        <IssuerLogo issuer={issuer} className="h-10 w-10" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-mono text-xs font-semibold text-primary truncate">{invoice.invoiceNumber}</p>
+                            <p className="shrink-0 text-sm font-semibold text-foreground tabular-nums">
+                              {formatCurrency(invoice.totalAmount)}
+                            </p>
+                          </div>
+                          <p className="truncate text-xs font-medium text-foreground">{issuer.name}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {invoice.dated} · Created {formatCreationTime(invoice.createdAt)}
+                          </p>
+                          {invoice.buyerName && (
+                            <p className="mt-0.5 truncate text-xs text-foreground">{invoice.buyerName}</p>
+                          )}
+                        </div>
+                      </>
+                    );
+                    return selectionMode ? (
                       <label
                         key={invoice.id}
-                        className="flex items-center gap-3 px-4 py-3 hover:bg-muted/50 transition-colors cursor-pointer"
+                        className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 cursor-pointer"
                         data-testid={`row-invoice-${invoice.id}`}
                       >
                         <input
@@ -987,52 +1134,20 @@ export default function InvoicesList() {
                           className="h-4 w-4 shrink-0 accent-primary"
                           data-testid={`checkbox-invoice-mobile-${invoice.id}`}
                         />
-                        <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <div className="flex-1 min-w-0">
-                            <p className="font-mono text-xs font-semibold text-primary truncate">{invoice.invoiceNumber}</p>
-                             <p className="text-xs font-medium text-foreground truncate">
-                               {getInvoiceOrganization(invoice.organization, invoice.company).name}
-                             </p>
-                            <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated} · Created {formatCreationTime(invoice.createdAt)}</p>
-                            <div className="flex gap-2 mt-0.5">
-                              {invoice.buyerName && (
-                                <p className="text-xs text-foreground truncate">{invoice.buyerName}</p>
-                              )}
-                            </div>
-                          </div>
-                          <p className="font-semibold text-sm text-foreground flex-shrink-0">
-                             {formatCurrency(invoice.totalAmount)}
-                          </p>
-                        </div>
+                        {body}
                       </label>
                     ) : (
                       <Link
                         key={invoice.id}
                         href={`/invoices/${invoice.id}`}
-                        className="flex items-center gap-3 px-4 py-3 hover:bg-muted/50 transition-colors"
+                        className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
                         data-testid={`row-invoice-${invoice.id}`}
                       >
-                        <div className="flex-1 min-w-0">
-                          <p className="font-mono text-xs font-semibold text-primary truncate">{invoice.invoiceNumber}</p>
-                           <p className="text-xs font-medium text-foreground truncate">
-                             {getInvoiceOrganization(invoice.organization, invoice.company).name}
-                           </p>
-                          <p className="text-xs text-muted-foreground mt-0.5">{invoice.dated} · Created {formatCreationTime(invoice.createdAt)}</p>
-                          <div className="flex gap-2 mt-0.5">
-                            {invoice.buyerName && (
-                              <p className="text-xs text-foreground truncate">{invoice.buyerName}</p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="text-right flex-shrink-0">
-                          <p className="font-semibold text-sm text-foreground">
-                            ₹{invoice.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </p>
-                          <ChevronRight className="w-4 h-4 text-muted-foreground mt-1 ml-auto" />
-                        </div>
+                        {body}
+                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                       </Link>
-                    )
-                  ))}
+                    );
+                  })}
                 </div>
 
                  <div className="hidden md:block max-h-[min(65vh,720px)] overflow-auto">
@@ -1126,9 +1241,7 @@ export default function InvoicesList() {
                           </td>
                           {columnVisibility.company && (
                             <td className="py-3 px-4">
-                              <span className="inline-flex max-w-[180px] truncate rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-                                {getInvoiceOrganization(invoice.organization, invoice.company).name}
-                              </span>
+                              <IssuerBadge organization={invoice.organization} company={invoice.company} />
                             </td>
                           )}
                           {columnVisibility.date && (
@@ -1140,7 +1253,7 @@ export default function InvoicesList() {
                           {columnVisibility.buyer && <td className="py-3 px-4 text-sm text-foreground">{invoice.buyerName || '—'}</td>}
                           {columnVisibility.consignee && <td className="py-3 px-4 text-sm text-foreground">{invoice.consigneeName || '—'}</td>}
                           {columnVisibility.amount && (
-                            <td className="py-3 px-4 text-right font-semibold text-foreground">
+                            <td className="py-3 px-4 text-right font-semibold tabular-nums text-foreground">
                               {formatCurrency(invoice.totalAmount)}
                             </td>
                           )}
